@@ -72,10 +72,6 @@ public class OutboxEvent {
         return payload;
     }
 
-    public Instant getCreatedAt() {
-        return createdAt;
-    }
-
     public Instant getFailedAt() {
         return failedAt;
     }

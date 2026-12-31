@@ -10,6 +10,7 @@ import com.javatechie.events.SeatReservationStatus;
 import com.javatechie.outbox.OutboxRelay;
 import com.javatechie.repository.SeatInventoryRepository;
 import com.javatechie.service.SeatInventoryService;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -45,7 +46,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.IntFunction;
 import java.util.function.Supplier;
 import java.util.stream.IntStream;
-import org.apache.kafka.clients.consumer.ConsumerRecord;
 
 import static com.javatechie.config.KafkaConstants.DEAD_LETTER_SUFFIX;
 import static com.javatechie.config.KafkaConstants.MOVIE_BOOKING_EVENTS_TOPIC;

@@ -1133,7 +1133,4 @@ This project started as a fork of [saga-choreography](https://github.com/Java-Te
 
 ## 10. 📄 License
 
-The code by Adolfo Orozco is released under the [MIT license](LICENSE). It does not cover two parts:
-
-1. The fragments that come from the [original project](#9--project-origin): they belong to their author, who has not published a license.
-2. The Maven Wrapper scripts (`mvnw` and `mvnw.cmd`): they use the Apache 2.0 license.
+The code by Adolfo Orozco is released under the [MIT license](LICENSE). It does not cover the fragments that come from the [original project](#9--project-origin): they belong to their author, who has not published a license.

@@ -9,7 +9,7 @@
 	</parent>
 	<artifactId>booking-service</artifactId>
 	<name>booking-service</name>
-	<description>Reserve Movie Ticket</description>
+	<description>Booking API; stores the booking and its outcome</description>
 
 	<dependencies>
 		<dependency>

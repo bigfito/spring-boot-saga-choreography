@@ -9,7 +9,7 @@
 	</parent>
 	<artifactId>seat-inventory-service</artifactId>
 	<name>seat-inventory-service</name>
-	<description>seat allocation &amp; release</description>
+	<description>Holds, sells and releases seats; decides the outcome of the saga</description>
 
 	<dependencies>
 		<dependency>

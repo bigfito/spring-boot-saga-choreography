@@ -1133,7 +1133,4 @@ Este proyecto nació como un *fork* de [saga-choreography](https://github.com/Ja
 
 ## 10. 📄 Licencia
 
-El código de Adolfo Orozco se publica con la [licencia MIT](LICENSE). No cubre dos partes:
-
-1. Los fragmentos que proceden del [proyecto original](#9--origen-del-proyecto): pertenecen a su autor, que no ha publicado una licencia.
-2. Los scripts de Maven Wrapper (`mvnw` y `mvnw.cmd`): usan la licencia Apache 2.0.
+El código de Adolfo Orozco se publica con la [licencia MIT](LICENSE). No cubre los fragmentos que proceden del [proyecto original](#9--origen-del-proyecto): pertenecen a su autor, que no ha publicado una licencia.

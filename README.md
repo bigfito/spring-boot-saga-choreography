@@ -6,6 +6,7 @@
 
 <p align="center">
   <a href="README.en.md"><img src="docs/images/chip-lang-en.svg" alt="Read this in English"></a>
+  <a href="https://github.com/bigfito/spring-boot-saga-choreography/actions/workflows/ci.yml"><img src="https://github.com/bigfito/spring-boot-saga-choreography/actions/workflows/ci.yml/badge.svg?branch=main" alt="Estado de las comprobaciones"></a>
 </p>
 
 <p align="center">
@@ -1347,6 +1348,12 @@ mvn verify
 Solo hace falta tener Docker en marcha: las pruebas de integración crean su propio PostgreSQL y Kafka con Testcontainers. Detén antes los servicios que hayas arrancado desde sus JAR.
 
 `DatabaseOutageIntegrationTest` para PostgreSQL de verdad para comprobar la garantía 5 de [6.1](#61-garantías). Por eso las pruebas de `payment-service` tardan más y su log muestra errores de conexión: son los esperados.
+
+GitHub Actions repite estas pruebas en Linux con cada subida a `main` y cada *pull request*, según [ci.yml](.github/workflows/ci.yml). También revisa la documentación: enlaces, tablas, imágenes sin uso y que los dos README coincidan. No comprueba los enlaces externos ni que los diagramas se dibujen. Para hacer esa revisión en tu equipo, con Python 3:
+
+```bash
+python .github/scripts/check_docs.py
+```
 
 ---
 

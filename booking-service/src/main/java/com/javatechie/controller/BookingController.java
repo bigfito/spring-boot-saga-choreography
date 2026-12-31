@@ -6,6 +6,7 @@ import com.javatechie.service.BookingService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -20,13 +21,10 @@ import org.hibernate.validator.constraints.UUID;
 
 @RestController
 @RequestMapping("/booking-service")
+@RequiredArgsConstructor
 public class BookingController {
 
     private final BookingService bookingService;
-
-    public BookingController(BookingService bookingService) {
-        this.bookingService = bookingService;
-    }
 
     @Operation(summary = "Requests a booking. It is PENDING until the saga ends: follow the Location header")
     @ApiResponse(responseCode = "202", description = "Booking accepted, not confirmed yet")

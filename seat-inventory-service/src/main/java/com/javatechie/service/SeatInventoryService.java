@@ -8,6 +8,7 @@ import com.javatechie.events.FailureReason;
 import com.javatechie.outbox.OutboxPublisher;
 import com.javatechie.repository.SeatInventoryRepository;
 import com.javatechie.repository.SeatReservationRepository;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,6 +26,7 @@ import static com.javatechie.config.KafkaConstants.SEAT_RESERVED_TOPIC;
  * and can be called again with the same event without side effects.
  */
 @Service
+@RequiredArgsConstructor
 @Slf4j
 public class SeatInventoryService {
 
@@ -34,14 +36,6 @@ public class SeatInventoryService {
     private final SeatInventoryRepository seatRepository;
     private final SeatReservationRepository reservationRepository;
     private final OutboxPublisher outboxPublisher;
-
-    public SeatInventoryService(SeatInventoryRepository seatRepository,
-                                SeatReservationRepository reservationRepository,
-                                OutboxPublisher outboxPublisher) {
-        this.seatRepository = seatRepository;
-        this.reservationRepository = reservationRepository;
-        this.outboxPublisher = outboxPublisher;
-    }
 
     /**
      * Locks every seat of the booking, or none of them, and announces the result.

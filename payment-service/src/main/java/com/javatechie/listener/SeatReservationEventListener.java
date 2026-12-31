@@ -16,9 +16,9 @@ import static com.javatechie.config.KafkaConstants.SEAT_RESERVED_TOPIC;
  * Reacts to the seat reservations. Errors are not caught here: the shared Kafka error handler retries the message
  * or moves it to the dead letter topic.
  */
-@Slf4j
 @Component
 @RequiredArgsConstructor
+@Slf4j
 public class SeatReservationEventListener {
 
     private final PaymentService paymentService;

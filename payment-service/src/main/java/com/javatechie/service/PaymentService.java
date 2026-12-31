@@ -16,9 +16,9 @@ import static com.javatechie.config.KafkaConstants.PAYMENT_EVENTS_TOPIC;
 /**
  * Simulated payment gateway. Every operation can be repeated for the same booking without charging or refunding twice.
  */
-@Slf4j
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class PaymentService {
 
     private static final long MAX_AMOUNT = 2_000;

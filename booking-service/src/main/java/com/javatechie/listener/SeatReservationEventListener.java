@@ -3,6 +3,7 @@ package com.javatechie.listener;
 import com.javatechie.events.SeatReservationEvent;
 import com.javatechie.service.BookingService;
 import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.messaging.handler.annotation.Payload;
@@ -16,14 +17,11 @@ import static com.javatechie.config.KafkaConstants.SEAT_RESERVED_TOPIC;
  * moves the message to the dead letter topic.
  */
 @Component
+@RequiredArgsConstructor
 @Slf4j
 public class SeatReservationEventListener {
 
     private final BookingService bookingService;
-
-    public SeatReservationEventListener(BookingService bookingService) {
-        this.bookingService = bookingService;
-    }
 
     @KafkaListener(topics = SEAT_RESERVED_TOPIC, groupId = MOVIE_BOOKING_GROUP)
     public void consume(@Payload @Valid SeatReservationEvent event) {

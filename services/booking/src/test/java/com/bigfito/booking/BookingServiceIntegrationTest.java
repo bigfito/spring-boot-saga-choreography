@@ -1,8 +1,8 @@
 package com.bigfito.booking;
 
-import com.bigfito.booking.dto.BookingResponse;
-import com.bigfito.booking.entity.Booking;
-import com.bigfito.booking.repository.BookingRepository;
+import com.bigfito.booking.adapter.in.web.BookingResponse;
+import com.bigfito.booking.application.port.BookingRepository;
+import com.bigfito.booking.domain.Booking;
 import com.bigfito.events.BookingCreatedEvent;
 import com.bigfito.events.FailureReason;
 import com.bigfito.events.SeatReservationEvent;

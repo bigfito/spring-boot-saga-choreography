@@ -8,6 +8,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -120,9 +121,10 @@ class BookingControllerTest {
         assertThat(result).bodyJson().extractingPath("$.errorCode").isEqualTo("BOOKING_NOT_FOUND");
     }
 
-    @Test
-    void rejectsAReservationIdThatIsNotAUuid() {
-        MvcTestResult result = mvc.get().uri(BOOKING, "not-a-uuid").with(credentials()).exchange();
+    @ParameterizedTest
+    @ValueSource(strings = {"not-a-uuid", "0B7C0C3E-6D6A-4A0E-9A52-0D3F5F6F7A11"})
+    void rejectsAReservationIdThatIsNotALowercaseUuid(String invalidId) {
+        MvcTestResult result = mvc.get().uri(BOOKING, invalidId).with(credentials()).exchange();
 
         assertThat(result).hasStatus(HttpStatus.BAD_REQUEST).hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
         assertThat(result).bodyJson().extractingPath("$.errorCode").isEqualTo("VALIDATION_FAILED");

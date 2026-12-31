@@ -36,7 +36,8 @@ public class BookingController {
 
     @Operation(summary = "Returns the current status of a booking and, if it failed, the reason")
     @GetMapping("/bookings/{reservationId}")
-    public BookingResponse findBooking(@PathVariable @UUID String reservationId) {
+    public BookingResponse findBooking(
+            @PathVariable @UUID(letterCase = UUID.LetterCase.LOWER_CASE) String reservationId) {
         return bookingService.findBooking(reservationId);
     }
 

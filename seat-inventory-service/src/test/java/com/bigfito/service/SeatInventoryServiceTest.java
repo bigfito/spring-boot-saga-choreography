@@ -153,8 +153,8 @@ class SeatInventoryServiceTest {
         when(reservationRepository.findForUpdate(BOOKING_ID)).thenReturn(Optional.of(reservation));
         when(seatRepository.findSeatsOfBookingsForUpdate(List.of(BOOKING_ID))).thenReturn(List.of(seat));
 
-        // The payment event may not carry the amount: the reservation is the one that knows it.
-        service.handlePayment(new BookingPaymentEvent(BOOKING_ID, false, 0));
+        // The outgoing event carries the amount stored in the reservation, not the one in the payment event.
+        service.handlePayment(new BookingPaymentEvent(BOOKING_ID, false, AMOUNT + 100));
 
         assertThat(seat.isAvailable()).isTrue();
         assertThat(seat.getCurrentBookingId()).isNull();

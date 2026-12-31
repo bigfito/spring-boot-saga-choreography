@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head(${show.title()})}"></head>
+<body>
+<header th:replace="~{fragments :: header}"></header>
+<main>
+    <form class="seats-page" method="post" autocomplete="off" th:action="@{/bookings}" data-order
+          th:data-price="${seatPrice}" th:data-limit="${paymentLimit}">
+        <input type="hidden" name="showId" th:value="${show.id()}">
+        <input type="hidden" name="outage" th:value="${ending.name() == 'OUTAGE'}">
+        <section>
+            <a class="back" th:href="@{/}" th:text="#{seats.back}">Volver a la cartelera</a>
+            <h1 th:text="${show.title()}">Último tren a Marte</h1>
+            <div class="screen" aria-hidden="true" th:text="#{seats.screen}">Pantalla</div>
+            <fieldset class="row">
+                <legend class="visually-hidden" th:text="#{seats.legend}">Butacas</legend>
+                <label class="seat" th:each="seat : ${show.seats()}"
+                       th:with="status=${#strings.toLowerCase(seat.value.name())}, picked=${chosen.contains(seat.key)}"
+                       th:classappend="${status}">
+                    <input type="checkbox" name="seatIds" th:value="${seat.key}" th:checked="${picked}"
+                           th:disabled="${status != 'free' and !picked}">
+                    <svg viewBox="0 0 120 116" aria-hidden="true">
+                        <path d="M24 70V26Q24 6 46 6H74Q96 6 96 26V70Z"/>
+                        <path d="M6 54Q6 44 15 44T24 54V72H96V54Q96 44 105 44T114 54V92Q114 104 102 104H18Q6 104 6 92Z"/>
+                    </svg>
+                    <b th:text="${seat.key}">A1</b>
+                    <span class="status" th:text="#{${'seat.' + status}}">Libre</span>
+                    <span class="chosen" aria-hidden="true" th:text="#{seat.chosen}">Elegida</span>
+                </label>
+            </fieldset>
+            <section class="endings">
+                <h2 th:text="#{seats.endings}">¿Qué final quieres ver?</h2>
+                <a th:each="option : ${endings}" th:data-ending="${option.name()}"
+                   th:href="@{/shows/{id}(id=${show.id()},ending=${option.name()})}"
+                   th:aria-current="${option == ending} ? 'true'"
+                   th:text="#{${'ending.' + option.name()}}"
+                   th:data-hint="#{${'ending.' + option.name() + '.hint'}(${#strings.toString(paymentLimit)},${#strings.toString(declinedAmount)},${soldSeat})}">Sale bien</a>
+                <p data-hint th:text="#{${'ending.' + ending.name() + '.hint'}(${#strings.toString(paymentLimit)},${#strings.toString(declinedAmount)},${soldSeat})}">
+                    Hasta 2000 créditos, el pago se aprueba.</p>
+            </section>
+        </section>
+        <aside class="order">
+            <article th:replace="~{fragments :: ticket(${ticket})}"></article>
+            <button class="button large" data-submit th:data-empty="#{seats.empty}" th:data-book="#{seats.book('{0}')}"
+                    th:text="#{seats.book(${#strings.toString(ticket.amount())})}">Reservar por 2000 créditos</button>
+        </aside>
+    </form>
+</main>
+</body>
+</html>

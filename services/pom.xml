@@ -10,12 +10,13 @@
 	<artifactId>saga-services</artifactId>
 	<packaging>pom</packaging>
 	<name>saga-services</name>
-	<description>Dependencies and build shared by the three services</description>
+	<description>Dependencies and build shared by the services</description>
 
 	<modules>
 		<module>booking</module>
 		<module>seat-inventory</module>
 		<module>payment</module>
+		<module>showcase</module>
 	</modules>
 
 	<dependencies>

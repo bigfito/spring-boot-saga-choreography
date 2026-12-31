@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head(#{error.name})}"></head>
+<body>
+<header th:replace="~{fragments :: header}"></header>
+<main class="error" th:with="key=${(status == 400 or status == 404 or status == 503) ? 'error.' + status : 'error.other'}">
+    <h1 th:text="#{${key}}">Algo ha fallado</h1>
+    <p th:text="#{${key + '.text'}}">Vuelve a la cartelera e inténtalo otra vez.</p>
+    <p><a class="button" th:href="@{/}" th:text="#{seats.back}">Volver a la cartelera</a></p>
+</main>
+</body>
+</html>

@@ -1,0 +1,65 @@
+spring:
+  application:
+    name: showcase-service
+  config:
+    # Local credentials, see .env.example. IntelliJ runs from the root folder and Maven from each module.
+    import: "optional:file:../../.env[.properties],optional:file:.env[.properties]"
+  autoconfigure:
+    # Outbox and dead letters are for the services that take part in the saga. This one only watches.
+    exclude: com.bigfito.messaging.MessagingAutoConfiguration
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      # A group per instance: each one needs every event, because it keeps the sagas in memory.
+      group-id: showcase-${random.uuid}
+      auto-offset-reset: latest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+      properties:
+        spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JacksonJsonDeserializer
+        spring.json.trusted.packages: com.bigfito.events
+
+  http:
+    clients:
+      connect-timeout: 2s
+      read-timeout: 5s
+
+  web:
+    locale: es
+    locale-resolver: fixed
+
+  devtools:
+    livereload:
+      enabled: false
+
+  lifecycle:
+    # Browsers keep their event stream open: do not wait for them when stopping.
+    timeout-per-shutdown-phase: 5s
+
+server:
+  port: 9494
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  info:
+    java:
+      enabled: true
+
+app:
+  kafka:
+    partitions: 3
+    replication-factor: 1
+  showcase:
+    seat-price: 1000
+    # Only to explain the endings: the limit is applied by payment-service.
+    payment-limit: 2000
+    outcome-check-interval: 500ms
+  booking-api:
+    url: ${BOOKING_API_URL:http://localhost:9191}
+    username: ${BOOKING_API_USERNAME:booking-client}
+    # Empty on purpose when the variable is missing: the service does not start without it.
+    password: ${BOOKING_API_PASSWORD:}

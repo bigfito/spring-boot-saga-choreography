@@ -13,6 +13,7 @@
   <img src="docs/images/tech-spring-boot.svg" alt="Spring Boot 4.2">
   <img src="docs/images/tech-apache-kafka.svg" alt="Apache Kafka 4.3">
   <img src="docs/images/tech-postgresql.svg" alt="PostgreSQL 18">
+  <img src="docs/images/tech-thymeleaf.svg" alt="Thymeleaf 3.1">
   <img src="docs/images/tech-maven.svg" alt="Maven 3.9 o posterior">
   <img src="docs/images/tech-docker.svg" alt="Docker Compose">
 </p>
@@ -56,6 +57,7 @@
    - **4.2** [booking-service](#42-booking-service)
    - **4.3** [seat-inventory-service](#43-seat-inventory-service)
    - **4.4** [payment-service](#44-payment-service)
+   - **4.5** [showcase-service](#45-showcase-service)
 5. [Configuración](#5--configuración)
    - **5.1** [Variables de entorno](#51-variables-de-entorno)
    - **5.2** [Propiedades de la aplicación](#52-propiedades-de-la-aplicación)
@@ -126,9 +128,10 @@ Dos reglas explican casi todo el diseño:
 | ![booking-service](docs/images/chip-booking.svg) | 9191 | API de reservas; guarda la reserva y su resultado | `booking` |
 | ![seat-inventory-service](docs/images/chip-inventory.svg) | 9292 | Aparta, vende y libera asientos; decide el resultado de la saga | `inventory` |
 | ![payment-service](docs/images/chip-payment.svg) | 9393 | Cobra y reembolsa (pasarela simulada) | `payment` |
+| ![showcase-service](docs/images/chip-showcase.svg) | 9494 | Página web para reservar y ver la saga paso a paso. No participa en ella | n/a |
 | ![movie-booking-commons](docs/images/chip-commons.svg) | n/a | Contratos de eventos, *outbox* y configuración compartida | n/a |
 
-🧰 **También se usa:** Spring Kafka, Spring Data JPA, Bean Validation, Spring Security, Actuator, DevTools, Flyway y Testcontainers.
+🧰 **También se usa:** Thymeleaf, Spring Kafka, Spring Data JPA, Bean Validation, Spring Security, Actuator, DevTools, Flyway y Testcontainers.
 
 ### 2.3 Topics y eventos
 
@@ -200,6 +203,7 @@ sequenceDiagram
 | 7 | Un esquema por servicio en una sola instancia | Operación local sencilla | La instancia es un punto único de fallo, y los servicios comparten usuario: el aislamiento es una convención |
 | 8 | Contratos de eventos en un módulo compartido | Los tres servicios compilan contra las mismas clases | Un cambio incompatible obliga a coordinar el despliegue |
 | 9 | Arquitectura hexagonal pragmática, verificada con ArchUnit | Negocio y casos de uso aislados de Kafka, HTTP y contratos compartidos, sin duplicar las entidades JPA | Más clases (puertos, comandos y enums propios) y conversión explícita en los adaptadores |
+| 10 | La página web es un servicio aparte que solo escucha | Se puede ver la saga completa sin cambiar ningún servicio, y las credenciales no llegan al navegador | Guarda las sagas en memoria: al reiniciar se olvidan |
 
 Cada servicio organiza su código en tres capas, cuyas dependencias apuntan siempre hacia dentro (`adapter` → `application` → `domain`):
 
@@ -262,9 +266,18 @@ Cada servicio organiza su código en tres capas, cuyas dependencias apuntan siem
       java -jar services/booking/target/booking-service-0.0.1-SNAPSHOT.jar
       ```
 
+   4. Página web (opcional):
+
+      ```bash
+      java -jar services/showcase/target/showcase-service-0.0.1-SNAPSHOT.jar
+      ```
+
 Flyway crea los esquemas y las tablas en el primer arranque, y carga asientos de demostración.
 
 ### 3.3 Tu primera reserva
+
+> [!TIP]
+> Si arrancaste la página web, abre <http://localhost:9494>, elige una película y mira la saga desde el navegador. Los pasos siguientes hacen lo mismo con la API.
 
 1. Abre Swagger UI: <http://localhost:9191/swagger-ui.html>.
 2. Pulsa **Authorize** y escribe el usuario y la contraseña de la API que pusiste en `.env`.
@@ -283,11 +296,12 @@ En [4.2.1](#421-endpoints-de-booking-service) hay más escenarios para probar.
 ### 3.4 Desde IntelliJ IDEA
 
 1. Abre la carpeta raíz (la que contiene el `pom.xml` padre) y elige el JDK 25 como SDK del proyecto.
-2. Si no aparecen los cuatro módulos, pulsa *Reload All Maven Projects* en la ventana de Maven.
-3. Ejecuta estas tres clases. El directorio de trabajo debe ser la raíz del proyecto, que es el valor por defecto, para que encuentren `.env`.
+2. Si no aparecen los cinco módulos, pulsa *Reload All Maven Projects* en la ventana de Maven.
+3. Ejecuta estas clases. El directorio de trabajo debe ser la raíz del proyecto, que es el valor por defecto, para que encuentren `.env`.
    1. `BookingServiceApplication`
    2. `SeatInventoryServiceApplication`
    3. `PaymentServiceApplication`
+   4. `ShowcaseServiceApplication`, si quieres la página web
 
 > [!TIP]
 > **Reinicio automático:** con los servicios en marcha desde el IDE, *Build > Build Project* (Ctrl+F9) reinicia en unos segundos los que hayan cambiado, gracias a Spring Boot DevTools. DevTools no se incluye en los JAR ni actúa con `java -jar`.
@@ -311,15 +325,16 @@ En [4.2.1](#421-endpoints-de-booking-service) hay más escenarios para probar.
 |---|---|---|
 | Docker pide copiar `.env.example` | Falta `.env` o `DB_PASSWORD` | Paso 1 de [3.2](#32-primera-ejecución) |
 | Un servicio falla al conectar con PostgreSQL por la contraseña | No encuentra `.env`, o la contraseña cambió después de crear la base | Arranca desde la raíz del repositorio, o empieza de cero como en [3.5](#35-parar-y-borrar-los-datos) |
-| `booking-service` falla por `app.security.password` | Falta `BOOKING_API_PASSWORD` | Añádela a `.env` |
+| `booking-service` falla por `app.security.password`, o `showcase-service` por `app.booking-api.password` | Falta `BOOKING_API_PASSWORD` | Añádela a `.env` |
+| La página web dice «Reservas no contesta» | `booking-service` está parado o usa otras credenciales | Arráncalo con el mismo `.env` |
 | La API responde `401` | Credenciales ausentes o incorrectas | Usa las de `.env` |
-| La reserva acaba en `BOOKING_EXPIRED` | Inventario o pagos no están en marcha | Arranca los tres servicios |
+| La reserva acaba en `BOOKING_EXPIRED` | Inventario o pagos no están en marcha | Arranca los dos |
 
 ---
 
 ## 4. 📦 Microservicios
 
-Cada servicio se describe con el mismo esquema: endpoints, eventos, validaciones, secuencia y estados, y modelo de datos.
+Los tres servicios de la saga se describen con el mismo esquema: endpoints, eventos, validaciones, secuencia y estados, y modelo de datos. `showcase-service` solo la muestra.
 
 ### 4.1 Elementos comunes
 
@@ -372,7 +387,7 @@ Los tres servicios usan Bean Validation (`spring-boot-starter-validation`) en ca
 Para exponer más endpoints, cambia `management.endpoints.web.exposure.include`.
 
 > [!CAUTION]
-> `seat-inventory-service` y `payment-service` no tienen autenticación. Protégelos antes de exponer más endpoints de Actuator.
+> `seat-inventory-service`, `payment-service` y `showcase-service` no tienen autenticación. Protégelos antes de exponer más endpoints de Actuator.
 
 ---
 
@@ -1002,6 +1017,68 @@ erDiagram
 
 ---
 
+### 4.5 showcase-service
+
+![showcase-service](docs/images/chip-showcase.svg) **Puerto** 9494 · **Sin base de datos**
+
+🎨 Página web donde un visitante reserva una butaca y ve la saga paso a paso. Está hecha con plantillas de Thymeleaf y un script pequeño que solo marca el ritmo. El diseño se explica en [mockups](mockups/README.md).
+
+#### 4.5.1 Endpoints de showcase-service
+
+| Método | Ruta | Uso |
+|:---:|---|---|
+| ![GET](docs/images/chip-get.svg) | `/` | Cartelera |
+| ![GET](docs/images/chip-get.svg) | `/shows/{showId}` | Butacas y elección del final (`?ending=SUCCESS`, `DECLINED`, `TAKEN` u `OUTAGE`) |
+| ![POST](docs/images/chip-post.svg) | `/bookings` | Pide la reserva y redirige a su saga |
+| ![GET](docs/images/chip-get.svg) | `/bookings/{bookingId}` | La saga. Sin JavaScript, se avanza con los enlaces (`?step=2`) |
+| ![GET](docs/images/chip-get.svg) | `/bookings/{bookingId}/steps/{step}` | Fragmento HTML de un paso |
+| ![GET](docs/images/chip-get.svg) | `/bookings/{bookingId}/events` | Avisa al navegador de cada paso nuevo (*Server-Sent Events*) |
+| ![GET](docs/images/chip-get.svg) | `/bookings/{bookingId}/result` | Resultado y lo que guardó cada servicio |
+| ![GET](docs/images/chip-get.svg) | `/actuator/health`, `/actuator/info` | Estado y versión del servicio |
+
+Todas son públicas.
+
+#### 4.5.2 Cómo muestra la saga
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor V as 🧑 Visitante
+    participant W as 🎨 showcase-service
+    participant B as 🎫 booking-service
+    participant K as 📨 Kafka
+    V->>W: Reserva unas butacas
+    W->>B: POST /booking-service/bookSeat, con credenciales y precio
+    B-->>W: 202 y código de reserva
+    W-->>V: Página de la saga
+    loop Cada evento de los tres topics
+        K-->>W: BookingCreated, SeatReservation o BookingPayment
+        W-->>V: Hay un paso nuevo
+    end
+    W->>B: GET /booking-service/bookings/{id}
+    B-->>W: CONFIRMED o FAILED
+    W-->>V: Último paso
+```
+
+1. **Solo escucha.** No publica en Kafka y los demás servicios no saben que existe. Si no puede leer un evento, lo registra y sigue: no lo envía a los topics `-dlt`.
+2. **Un grupo de Kafka por instancia** (`showcase-` y un identificador al azar), porque cada una necesita todos los eventos. Empieza por los más recientes: no muestra las reservas anteriores a su arranque.
+3. **El último paso se consulta**, porque `booking-service` no publica ningún evento cuando cierra la reserva.
+4. **A cámara lenta.** La saga real dura unos segundos. La página enseña los eventos reales a un paso cada 2,6 segundos, y se puede pausar o avanzar a mano.
+5. **El precio lo fija el servidor**: 1000 créditos por butaca. Del navegador solo llegan la función y las butacas, que se comprueban.
+
+#### 4.5.3 Los cuatro finales
+
+| Final | Qué se pide | ¿Real? |
+|---|---|:---:|
+| Sale bien | Dos butacas libres: 2000 créditos | ✅ |
+| El pago se rechaza | Tres butacas: 3000 créditos, por encima del límite de la pasarela | ✅ |
+| La butaca está ocupada | Una butaca que ya estaba vendida | ✅ |
+| Pagos no responde | Una butaca, con `payment-service` parado | 🎭 Simulado |
+
+El último se simula, y la página lo indica, porque un visitante no debe parar un servicio que usan los demás.
+
+---
+
 ## 5. 🔧 Configuración
 
 ### 5.1 Variables de entorno
@@ -1013,6 +1090,7 @@ Cada servicio las lee del entorno o del archivo `.env`. Las del entorno tienen p
 | `DB_PASSWORD` | 🔴 obligatoria | Contraseña de PostgreSQL |
 | `BOOKING_API_PASSWORD` | 🔴 obligatoria | Contraseña de la API de reservas |
 | `BOOKING_API_USERNAME` | `booking-client` | Usuario de la API de reservas |
+| `BOOKING_API_URL` | `http://localhost:9191` | Dirección de `booking-service` para la página web |
 | `DB_HOST` | `localhost` | Servidor de PostgreSQL |
 | `DB_PORT` | `5433` | Puerto de PostgreSQL. No es 5432 para no chocar con una instalación local |
 | `DB_NAME` | `moviebooking` | Base de datos |
@@ -1029,9 +1107,12 @@ Cada servicio las lee del entorno o del archivo `.env`. Las del entorno tienen p
 | `app.outbox.poll-interval` | `500ms` | Frecuencia de envío de eventos a Kafka |
 | `app.kafka.partitions` | `3` | Particiones de cada topic |
 | `app.kafka.replication-factor` | `1` | Réplicas de cada topic; súbelo fuera de local |
+| `app.showcase.seat-price` | `1000` | Precio de cada butaca en la página web |
+| `app.showcase.payment-limit` | `2000` | Límite de la pasarela que explica la página web; no cambia el de `payment-service` |
+| `app.showcase.outcome-check-interval` | `500ms` | Frecuencia con que la página web consulta el resultado de una saga |
 
 > [!NOTE]
-> La configuración común está en [saga-defaults.yml](shared/movie-booking-commons/src/main/resources/saga-defaults.yml). Sus valores tienen prioridad sobre el `application.yml` de cada servicio, así que cámbialos ahí o con variables de entorno.
+> `showcase-service` tiene toda su configuración en su propio `application.yml`. La configuración común de los demás está en [saga-defaults.yml](shared/movie-booking-commons/src/main/resources/saga-defaults.yml). Sus valores tienen prioridad sobre el `application.yml` de cada servicio, así que cámbialos ahí o con variables de entorno.
 
 ---
 
@@ -1065,6 +1146,7 @@ El primer caso detiene la partición a propósito: seguir con el mensaje siguien
 3. **Asientos.** Se bloquean siempre ordenados por `id`, lo que evita interbloqueos.
 4. **Vencimiento.** Varias instancias pueden ejecutar el proceso a la vez: usa `FOR UPDATE SKIP LOCKED` y lotes de 50 reservas.
 5. **Reservas.** `booking` usa bloqueo optimista con la columna `version`.
+6. **Página web.** `showcase-service` guarda en memoria las 1000 sagas más recientes. Está pensado para una sola instancia.
 
 ### 6.4 Eventos que no caben en Kafka
 
@@ -1121,13 +1203,15 @@ Solo hace falta tener Docker en marcha: las pruebas de integración crean su pro
 
 ## 8. 🚧 Límites conocidos
 
-1. 💰 El importe lo envía el cliente y no se contrasta con un precio.
+1. 💰 El importe lo envía el cliente de la API y no se contrasta con un precio. La página web sí lo fija en el servidor.
 2. 🪪 La API usa una sola credencial técnica: no comprueba que `userId` corresponda a quien llama.
 3. 💳 La pasarela de pago es una simulación. Una real necesitaría además una clave de idempotencia en la llamada al proveedor.
 4. 📮 Nada vigila los topics `-dlt` automáticamente: una alerta sobre ellos es el siguiente paso natural.
 5. 🐘 Los tres servicios comparten instancia y usuario de PostgreSQL. Fuera de local, conviene un usuario por servicio con acceso solo a su esquema.
 6. 🧱 El Kafka local no permite borrar topics: con los datos en una carpeta de Windows, hacerlo detiene el broker y ya no arranca.
 7. 🏠 Kafka y PostgreSQL se ejecutan en local con un solo nodo y sin cifrado.
+8. 🎨 La página web no sabe qué butacas se han vendido: muestra siempre las de demostración, porque `seat-inventory-service` no tiene una API para consultarlas. Tampoco se reponen, así que tras una reserva confirmada esas butacas acaban en `SEATS_UNAVAILABLE`.
+9. 🌐 La página web no limita cuántas reservas hace un visitante. Conviene añadirlo antes de publicarla en Internet.
 
 ---
 

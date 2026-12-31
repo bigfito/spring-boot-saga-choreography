@@ -1,0 +1,26 @@
+<!--/* Three colour separations. White inside a layer means that its ink does not print there. */-->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:th="http://www.thymeleaf.org">
+    <g th:fragment="payment">
+        <circle cx="272" cy="142" r="98"/>
+        <path d="M0 300C80 250 150 260 210 290C270 320 340 310 400 265V362C250 396 110 306 0 362Z"/>
+        <path d="M40 262h92v50H40zM140 262h92v50h-92zM240 262h64q46 6 54 50H240z"/>
+    </g>
+    <g th:fragment="inventory">
+        <path fill-opacity=".62" d="M0 0H400V265C340 310 270 320 210 290C150 260 80 250 0 300Z"/>
+        <circle cx="272" cy="142" r="98" fill="#fff"/><circle cx="272" cy="142" r="98" fill-opacity=".6"/>
+        <circle cx="238" cy="108" r="20"/><circle cx="306" cy="172" r="28"/><circle cx="306" cy="92" r="10"/><circle cx="232" cy="188" r="12"/>
+        <g fill="#fff"><circle cx="48" cy="52" r="4"/><circle cx="118" cy="104" r="3"/><circle cx="84" cy="182" r="5"/><circle cx="150" cy="34" r="3"/><circle cx="374" cy="30" r="4"/><circle cx="26" cy="128" r="3"/></g>
+        <path fill-opacity=".85" d="M0 300C80 250 150 260 210 290C270 320 340 310 400 265V420H0Z"/>
+        <path d="M0 362C110 306 250 396 400 330V420H0Z"/>
+        <path d="M40 262h92v50H40zM140 262h92v50h-92zM240 262h64q46 6 54 50H240z"/><rect y="314" width="400" height="6"/>
+        <g fill="#fff"><path d="M52 272h18v18H52zM78 272h18v18H78zM104 272h18v18h-18zM152 272h18v18h-18zM178 272h18v18h-18zM204 272h18v18h-18zM254 272h18v18h-18zM282 272h26l12 18h-38z"/></g>
+    </g>
+    <g th:fragment="booking">
+        <path d="M0 0H400V265C340 310 270 320 210 290C150 260 80 250 0 300Z"/>
+        <circle cx="272" cy="142" r="98" fill="#fff"/>
+        <g fill="#fff"><circle cx="48" cy="52" r="4"/><circle cx="118" cy="104" r="3"/><circle cx="84" cy="182" r="5"/><circle cx="150" cy="34" r="3"/><circle cx="374" cy="30" r="4"/><circle cx="26" cy="128" r="3"/></g>
+        <path d="M0 362C110 306 250 396 400 330V420H0Z" fill-opacity=".85"/>
+        <path d="M40 262h92v50H40zM140 262h92v50h-92zM240 262h64q46 6 54 50H240z"/><rect y="314" width="400" height="6"/>
+        <g fill="#fff"><path d="M52 272h18v18H52zM78 272h18v18H78zM104 272h18v18h-18zM152 272h18v18h-18zM178 272h18v18h-18zM204 272h18v18h-18zM254 272h18v18h-18zM282 272h26l12 18h-38z"/></g>
+    </g>
+</svg>

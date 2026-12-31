@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head(${view.show().title()})}"></head>
+<body>
+<header th:replace="~{fragments :: header}"></header>
+<main class="result" th:with="seats=${view.seatNames()}, amount=${#strings.toString(view.saga().amount())}, count=${view.saga().seatIds().size()}">
+    <article th:replace="~{fragments :: ticket(${view.ticket()})}"></article>
+    <section class="outcome">
+        <h1 th:text="#{${'result.' + outcome.name()}(${seats},${amount},${count})}">Tu entrada está confirmada</h1>
+        <p th:text="#{${'result.' + outcome.name() + '.text'}(${seats},${amount},${count})}">Las tres tintas encajaron.</p>
+        <p class="note" th:if="${view.saga().simulated()}" th:text="#{saga.simulated}">Final simulado: Pagos sigue funcionando.</p>
+        <h2 th:text="#{result.stored}">Lo que guardó cada servicio</h2>
+        <ul>
+            <li th:each="participant : ${participants}" th:with="css=${#strings.toLowerCase(participant.name())}, stored=${view.storedBy(participant)}"
+                th:class="${css}">
+                <b th:text="#{${'participant.' + css}}">Reservas</b>
+                <span th:text="#{${'stored.' + stored.key()}(${seats},${amount},${count})}">Reserva confirmada</span>
+                <small th:text="${stored.status()}">CONFIRMED</small>
+            </li>
+        </ul>
+        <p class="actions">
+            <a class="button" th:href="@{/shows/{id}(id=${view.show().id()},ending=${nextEnding.name()})}"
+               th:text="#{result.other(#{${'ending.' + nextEnding.name()}})}">Probar otro final: El pago se rechaza</a>
+            <a th:href="@{/bookings/{id}(id=${view.saga().bookingId()})}" th:text="#{result.replay}">Ver la repetición</a>
+        </p>
+    </section>
+</main>
+</body>
+</html>

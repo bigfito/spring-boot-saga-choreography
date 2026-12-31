@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head(#{home.name})}"></head>
+<body>
+<header th:replace="~{fragments :: header}"></header>
+<main class="home">
+    <div class="intro">
+        <h1 th:text="#{home.title}">Una entrada de cine, tres servicios y nadie al mando</h1>
+        <p th:text="#{home.text}">Compra una entrada y mira cómo se ponen de acuerdo.</p>
+    </div>
+    <ul class="shows">
+        <li th:each="show : ${shows}">
+            <a th:href="@{/shows/{id}(id=${show.id()})}">
+                <svg th:replace="~{fragments :: poster(${show.id()}, ${inks})}"></svg>
+                <h2 th:text="${show.title()}">Marea alta</h2>
+                <p th:text="#{home.screen(${show.screen()})}">Sala 2</p>
+                <span class="button" th:text="#{home.choose}">Elegir butacas</span>
+            </a>
+        </li>
+    </ul>
+    <section class="cast">
+        <h2 th:text="#{home.cast}">Quién imprime qué</h2>
+        <ul>
+            <li th:each="participant : ${participants}" th:with="css=${#strings.toLowerCase(participant.name())}"
+                th:class="${css}">
+                <h3 th:text="#{${'participant.' + css}}">Reservas</h3>
+                <p th:text="#{${'participant.' + css + '.job'}}">Anota tu pedido y te da un código.</p>
+                <small th:text="#{${'participant.' + css + '.service'}}">booking-service</small>
+            </li>
+        </ul>
+        <p class="moral" th:text="#{home.moral}">Ninguno llama a otro.</p>
+    </section>
+</main>
+</body>
+</html>

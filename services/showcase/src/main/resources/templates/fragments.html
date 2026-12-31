@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="head(title)">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="#{page.title(${title})}">Cine Tres Tintas</title>
+    <link rel="icon" href="data:,">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@400;600;700&amp;family=Sofia+Sans+Extra+Condensed:wght@800;900&amp;family=Sofia+Sans:wght@400;600;700&amp;display=swap">
+    <link rel="stylesheet" th:href="@{/css/showcase.css}">
+    <script defer th:src="@{/js/showcase.js}"></script>
+</head>
+<body>
+
+<header th:fragment="header" class="site-header">
+    <!--/* Halftone: how an ink looks while its step is provisional. */-->
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+        <defs>
+            <pattern id="dots" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(30)">
+                <circle cx="4.5" cy="4.5" r="3.3" fill="#fff"/>
+            </pattern>
+            <mask id="halftone" maskUnits="userSpaceOnUse" x="-50" y="-50" width="500" height="520">
+                <rect x="-50" y="-50" width="500" height="520" fill="url(#dots)"/>
+            </mask>
+        </defs>
+    </svg>
+    <a class="brand" th:href="@{/}" th:text="#{brand}">Cine Tres Tintas</a>
+    <a href="https://github.com/bigfito/spring-boot-saga-choreography" th:text="#{header.code}">Código en GitHub</a>
+</header>
+
+<!--/* The showId always comes from the repertoire, never from the request. */-->
+<svg th:fragment="poster(showId, inks)" class="poster" viewBox="0 0 400 420" aria-hidden="true">
+    <g class="ink payment" th:classappend="${inks.payment().css()}"
+       th:mask="${inks.payment().css() == 'halftone'} ? 'url(#halftone)'"
+       th:insert="~{posters/__${showId}__ :: payment}"></g>
+    <g class="ink inventory" th:classappend="${inks.inventory().css()}"
+       th:mask="${inks.inventory().css() == 'halftone'} ? 'url(#halftone)'"
+       th:insert="~{posters/__${showId}__ :: inventory}"></g>
+    <g class="ink booking" th:classappend="${inks.booking().css()}"
+       th:mask="${inks.booking().css() == 'halftone'} ? 'url(#halftone)'"
+       th:insert="~{posters/__${showId}__ :: booking}"></g>
+</svg>
+
+<article th:fragment="ticket(ticket)" class="ticket">
+    <div class="print"><svg th:replace="~{fragments :: poster(${ticket.show().id()}, ${ticket.inks()})}"></svg></div>
+    <div class="stub">
+        <h2 th:text="${ticket.show().title()}">Último tren a Marte</h2>
+        <dl>
+            <div><dt th:text="#{ticket.screen}">Sala</dt><dd th:text="${ticket.show().screen()}">1</dd></div>
+            <div><dt data-order-label th:data-one="#{ticket.seats(1)}" th:data-many="#{ticket.seats(2)}" th:text="#{ticket.seats(${ticket.seats().size()})}">Butacas</dt>
+                <dd data-order-seats th:text="${#strings.listJoin(ticket.seats(), ' ')}">A1 A2</dd></div>
+            <div><dt th:text="#{ticket.credits}">Créditos</dt><dd data-order-amount th:text="${ticket.amount()}">2000</dd></div>
+        </dl>
+        <p class="stamp" th:if="${ticket.stamp()}" th:classappend="${ticket.stamp()}"
+           th:text="#{${'stamp.' + ticket.stamp()}}">Pendiente</p>
+    </div>
+</article>
+
+</body>
+</html>

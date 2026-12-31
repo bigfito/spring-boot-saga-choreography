@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head(${view.show().title()})}"></head>
+<body>
+<header th:replace="~{fragments :: header}"></header>
+<p class="visually-hidden" aria-live="polite" data-announcement></p>
+<main th:data-saga="@{/bookings/{id}(id=${view.saga().bookingId()})}">
+
+    <!--/* Rendered again for each step: see showcase.js. */-->
+    <div class="saga" th:fragment="step" th:data-step="${view.step()}"
+         th:with="seats=${view.seatNames()}, amount=${#strings.toString(view.saga().amount())}, count=${view.saga().seatIds().size()},
+                  name=${view.current().step().name()}, id=${view.saga().bookingId()}">
+        <div class="story">
+            <h1 th:text="#{${'step.' + name + '.title'}(${seats},${amount},${count})}">Inventario aparta A1 y A2</h1>
+            <p th:text="#{${'step.' + name + '.text'}(${seats},${amount},${count})}">Todavía no son tuyas.</p>
+        </div>
+
+        <div class="film">
+            <div class="bench">
+                <div class="strip" th:each="participant, row : ${participants}"
+                     th:with="css=${#strings.toLowerCase(participant.name())}"
+                     th:classappend="${css}" th:style="|--row:${row.index}|">
+                    <p><b th:text="#{${'participant.' + css}}">Reservas</b><small th:text="#{${'participant.' + css + '.service'}}">booking-service</small></p>
+                </div>
+                <th:block th:each="frame : ${view.frames()}"
+                          th:with="key=${'step.' + frame.step().name()}">
+                    <div class="frame" th:style="|--step:${frame.column()}|"
+                         th:classappend="|${frame.participant()} ${frame.undoes() ? 'undoes' : ''} ${frame.current() ? 'current' : ''}|">
+                        <b th:text="#{${key + '.action'}(${seats},${amount},${count})}">Aparta A1 y A2</b>
+                        <span th:text="${frame.step().status()} ?: #{status.none}">LOCKED</span>
+                    </div>
+                    <div class="hop" th:if="${frame.hop()}" th:with="hop=${frame.hop()}"
+                         th:style="|--step:${frame.column()};--gap-index:${hop.gap()}|"
+                         th:classappend="|${hop.down() ? 'down' : 'up'} ${frame.step().status() == null ? 'waiting' : ''}|">
+                        <b th:text="#{${key + '.event'}}">Butacas apartadas</b>
+                        <span th:text="${hop.event()} ?: #{hop.none}">SeatReservationEvent</span>
+                    </div>
+                </th:block>
+            </div>
+
+            <ol class="ladder">
+                <li th:each="frame : ${view.frames()}" th:with="key=${'step.' + frame.step().name()}"
+                    th:class="|${frame.participant()} ${frame.undoes() ? 'undoes' : ''} ${frame.current() ? 'current' : ''}|">
+                    <div>
+                        <small th:text="#{${'participant.' + frame.participant()}}">Inventario</small>
+                        <b th:text="#{${key + '.action'}(${seats},${amount},${count})}">Aparta A1 y A2</b>
+                        <span th:text="${frame.step().status()} ?: #{status.none}">LOCKED</span>
+                    </div>
+                    <p th:if="${frame.hop()}" th:text="#{${key + '.event'}}">Butacas apartadas</p>
+                </li>
+            </ol>
+
+            <div class="controls">
+                <a data-go="previous" th:if="${view.step() > 1}" th:data-to="${view.step() - 1}"
+                   th:href="@{/bookings/{id}(id=${id},step=${view.step() - 1})}" th:text="#{saga.previous}">Anterior</a>
+                <span class="off" th:unless="${view.step() > 1}" th:text="#{saga.previous}">Anterior</span>
+                <button type="button" data-go="pause" hidden th:unless="${view.atTheEnd()}"
+                        th:data-play="#{saga.play}" th:data-pause="#{saga.pause}" th:text="#{saga.pause}">Pausar</button>
+                <a data-go="next" th:if="${view.hasNext()}" th:data-to="${view.step() + 1}"
+                   th:href="@{/bookings/{id}(id=${id},step=${view.step() + 1})}" th:text="#{saga.next}">Siguiente</a>
+                <span class="off" th:unless="${view.hasNext() or view.atTheEnd()}" th:text="#{saga.next}">Siguiente</span>
+                <a class="button" data-go="result" th:if="${view.atTheEnd()}" th:href="@{/bookings/{id}/result(id=${id})}"
+                   th:text="#{saga.result}">Ver mi entrada</a>
+                <label><input type="checkbox" data-go="details" checked> <span th:text="#{saga.details}">Detalles técnicos</span></label>
+                <p th:if="${view.hasNext() or view.atTheEnd()}" th:text="#{saga.step(${view.step()})}">Paso 2, a cámara lenta</p>
+                <p th:unless="${view.hasNext() or view.atTheEnd()}" th:text="#{saga.waiting(${view.step()})}">Paso 2, esperando el siguiente aviso</p>
+            </div>
+
+            <section class="message" th:with="message=${view.current().message()}">
+                <th:block th:if="${message}">
+                    <h2 th:text="#{message.published(#{${'step.' + name + '.event'}})}">Aviso publicado: Butacas apartadas</h2>
+                    <p th:text="#{message.topic(${message.event().getClass().getSimpleName()},${message.topic()})}">SeatReservationEvent en seat-reserved-topic</p>
+                    <dl><div th:each="field : ${fields}"><dt th:text="${field.key}">status</dt><dd th:text="${field.value}">LOCKED</dd></div></dl>
+                </th:block>
+                <th:block th:unless="${message}" th:with="key=${name == 'PAYMENT_SILENT' ? 'silent' : (view.atTheEnd() ? 'end' : 'pending')}">
+                    <h2 th:text="#{${'message.' + key}}">La saga ha terminado</h2>
+                    <p th:text="#{${'message.' + key + '.text'}}">No quedan avisos por enviar.</p>
+                </th:block>
+            </section>
+        </div>
+
+        <div class="ticket-side">
+            <article th:replace="~{fragments :: ticket(${view.ticket()})}"></article>
+            <p class="note" th:if="${view.saga().simulated()}" th:text="#{saga.simulated}">Final simulado: Pagos sigue funcionando.</p>
+        </div>
+    </div>
+</main>
+</body>
+</html>

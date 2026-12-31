@@ -67,8 +67,7 @@
    - **6.5** [Mensajes en un topic -dlt](#65-mensajes-en-un-topic--dlt)
 7. [Pruebas](#7--pruebas)
 8. [Límites conocidos](#8--límites-conocidos)
-9. [Origen del proyecto](#9--origen-del-proyecto)
-10. [Licencia](#10--licencia)
+9. [Licencia](#9--licencia)
 
 ---
 
@@ -1125,12 +1124,6 @@ Solo hace falta tener Docker en marcha: las pruebas de integración crean su pro
 
 ---
 
-## 9. 🌱 Origen del proyecto
+## 9. 📄 Licencia
 
-Este proyecto nació como un *fork* de [saga-choreography](https://github.com/Java-Techie-jt/saga-choreography), de Basant Kumar Hota (Java Techie), y desde entonces evoluciona por separado. Sus commits originales se conservan en el historial.
-
----
-
-## 10. 📄 Licencia
-
-El código de Adolfo Orozco se publica con la [licencia MIT](LICENSE). No cubre los fragmentos que proceden del [proyecto original](#9--origen-del-proyecto): pertenecen a su autor, que no ha publicado una licencia.
+[MIT](LICENSE) © Adolfo Orozco, salvo los fragmentos que proceden de [saga-choreography](https://github.com/Java-Techie-jt/saga-choreography), de Java Techie, publicado sin licencia.

@@ -67,8 +67,7 @@
    - **6.5** [Messages in a -dlt topic](#65-messages-in-a--dlt-topic)
 7. [Tests](#7--tests)
 8. [Known limitations](#8--known-limitations)
-9. [Project origin](#9--project-origin)
-10. [License](#10--license)
+9. [License](#9--license)
 
 ---
 
@@ -1125,12 +1124,6 @@ All you need is Docker running: the integration tests create their own PostgreSQ
 
 ---
 
-## 9. 🌱 Project origin
+## 9. 📄 License
 
-This project started as a fork of [saga-choreography](https://github.com/Java-Techie-jt/saga-choreography), by Basant Kumar Hota (Java Techie), and has evolved separately since then. The original commits are kept in the history.
-
----
-
-## 10. 📄 License
-
-The code by Adolfo Orozco is released under the [MIT license](LICENSE). It does not cover the fragments that come from the [original project](#9--project-origin): they belong to their author, who has not published a license.
+[MIT](LICENSE) © Adolfo Orozco, except for the fragments that come from [saga-choreography](https://github.com/Java-Techie-jt/saga-choreography), by Java Techie, published without a license.

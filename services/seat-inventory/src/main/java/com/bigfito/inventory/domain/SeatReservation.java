@@ -1,9 +1,5 @@
-package com.bigfito.inventory.entity;
+package com.bigfito.inventory.domain;
 
-import com.bigfito.events.BookingCreatedEvent;
-import com.bigfito.events.FailureReason;
-import com.bigfito.events.SeatReservationEvent;
-import com.bigfito.events.SeatReservationStatus;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -49,10 +45,10 @@ public class SeatReservation implements Persistable<String> {
 
     @Enumerated(EnumType.STRING)
     @NotNull
-    private SeatReservationStatus status;
+    private ReservationStatus status;
 
     @Enumerated(EnumType.STRING)
-    private FailureReason failureReason;
+    private ReservationFailureReason failureReason;
 
     @NotNull
     private Instant expiresAt;
@@ -64,23 +60,25 @@ public class SeatReservation implements Persistable<String> {
     @Transient
     private boolean isNew = true;
 
-    private SeatReservation(BookingCreatedEvent booking, SeatReservationStatus status, FailureReason failureReason) {
-        this.bookingId = booking.bookingId();
-        this.showId = booking.showId();
-        this.amount = booking.amount();
-        this.expiresAt = booking.expiresAt();
+    private SeatReservation(String bookingId, String showId, long amount, Instant expiresAt,
+                            ReservationStatus status, ReservationFailureReason failureReason) {
+        this.bookingId = bookingId;
+        this.showId = showId;
+        this.amount = amount;
+        this.expiresAt = expiresAt;
         this.status = status;
         this.failureReason = failureReason;
     }
 
     /** Reservation of a booking whose seats are held until it is paid or expires. */
-    public static SeatReservation locked(BookingCreatedEvent booking) {
-        return new SeatReservation(booking, SeatReservationStatus.LOCKED, null);
+    public static SeatReservation locked(String bookingId, String showId, long amount, Instant expiresAt) {
+        return new SeatReservation(bookingId, showId, amount, expiresAt, ReservationStatus.LOCKED, null);
     }
 
     /** Reservation of a booking that could not get its seats. */
-    public static SeatReservation rejected(BookingCreatedEvent booking, FailureReason reason) {
-        return new SeatReservation(booking, SeatReservationStatus.REJECTED, reason);
+    public static SeatReservation rejected(String bookingId, String showId, long amount, Instant expiresAt,
+                                           ReservationFailureReason reason) {
+        return new SeatReservation(bookingId, showId, amount, expiresAt, ReservationStatus.REJECTED, reason);
     }
 
     @Override
@@ -89,21 +87,16 @@ public class SeatReservation implements Persistable<String> {
     }
 
     public boolean isLocked() {
-        return status == SeatReservationStatus.LOCKED;
+        return status == ReservationStatus.LOCKED;
     }
 
     public void confirm() {
-        status = SeatReservationStatus.CONFIRMED;
+        status = ReservationStatus.CONFIRMED;
     }
 
-    public void release(FailureReason reason) {
-        status = SeatReservationStatus.RELEASED;
+    public void release(ReservationFailureReason reason) {
+        status = ReservationStatus.RELEASED;
         failureReason = reason;
-    }
-
-    /** Event that announces the current status to the other services. */
-    public SeatReservationEvent toEvent() {
-        return new SeatReservationEvent(bookingId, status, amount, failureReason);
     }
 
     @PrePersist

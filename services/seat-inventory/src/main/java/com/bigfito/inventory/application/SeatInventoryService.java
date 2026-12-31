@@ -1,13 +1,11 @@
-package com.bigfito.inventory.service;
+package com.bigfito.inventory.application;
 
-import com.bigfito.events.BookingCreatedEvent;
-import com.bigfito.events.BookingPaymentEvent;
-import com.bigfito.events.FailureReason;
-import com.bigfito.inventory.entity.SeatInventory;
-import com.bigfito.inventory.entity.SeatReservation;
-import com.bigfito.inventory.repository.SeatInventoryRepository;
-import com.bigfito.inventory.repository.SeatReservationRepository;
-import com.bigfito.messaging.outbox.OutboxPublisher;
+import com.bigfito.inventory.application.port.SeatInventoryRepository;
+import com.bigfito.inventory.application.port.SeatReservationEventPublisher;
+import com.bigfito.inventory.application.port.SeatReservationRepository;
+import com.bigfito.inventory.domain.ReservationFailureReason;
+import com.bigfito.inventory.domain.SeatInventory;
+import com.bigfito.inventory.domain.SeatReservation;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -19,11 +17,9 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
-import static com.bigfito.messaging.kafka.KafkaConstants.SEAT_RESERVED_TOPIC;
-
 /**
  * Owns the outcome of the saga. Each method changes the seats, the reservation and the outbox in one transaction,
- * and can be called again with the same event without side effects.
+ * and can be called again with the same input without side effects.
  */
 @Service
 @RequiredArgsConstructor
@@ -35,18 +31,18 @@ public class SeatInventoryService {
 
     private final SeatInventoryRepository seatRepository;
     private final SeatReservationRepository reservationRepository;
-    private final OutboxPublisher outboxPublisher;
+    private final SeatReservationEventPublisher eventPublisher;
 
     /**
      * Locks every seat of the booking, or none of them, and announces the result.
      */
     @Transactional
-    public void handleBooking(BookingCreatedEvent event) {
-        if (reservationRepository.existsById(event.bookingId())) {
-            log.info("Booking {} was already processed, ignoring the duplicate", event.bookingId());
+    public void handleBooking(ReserveSeatsCommand command) {
+        if (reservationRepository.existsById(command.bookingId())) {
+            log.info("Booking {} was already processed, ignoring the duplicate", command.bookingId());
             return;
         }
-        SeatReservation reservation = reserveSeats(event);
+        SeatReservation reservation = reserveSeats(command);
         reservationRepository.save(reservation);
         publish(reservation);
     }
@@ -55,19 +51,19 @@ public class SeatInventoryService {
      * Sells the locked seats if the booking was paid, or gives them back if it was declined.
      */
     @Transactional
-    public void handlePayment(BookingPaymentEvent event) {
-        Optional<SeatReservation> found = reservationRepository.findForUpdate(event.bookingId());
+    public void handlePayment(String bookingId, boolean paid) {
+        Optional<SeatReservation> found = reservationRepository.findForUpdate(bookingId);
         if (found.isEmpty()) {
-            log.warn("Payment event for unknown booking {}, ignoring it", event.bookingId());
+            log.warn("Payment event for unknown booking {}, ignoring it", bookingId);
             return;
         }
         SeatReservation reservation = found.get();
         if (!reservation.isLocked()) {
             log.info("Booking {} is already {}, ignoring the payment event (paid: {})",
-                    event.bookingId(), reservation.getStatus(), event.paymentCompleted());
+                    bookingId, reservation.getStatus(), paid);
             return;
         }
-        applyPayment(reservation, event.paymentCompleted());
+        applyPayment(reservation, paid);
         publish(reservation);
     }
 
@@ -86,23 +82,25 @@ public class SeatInventoryService {
         // One query for the whole batch: going booking by booking would lock the seats out of order.
         seatRepository.findSeatsOfBookingsForUpdate(bookingIds).forEach(SeatInventory::release);
         expired.forEach(reservation -> {
-            reservation.release(FailureReason.BOOKING_EXPIRED);
+            reservation.release(ReservationFailureReason.BOOKING_EXPIRED);
             publish(reservation);
         });
         return expired.size();
     }
 
-    private SeatReservation reserveSeats(BookingCreatedEvent event) {
-        if (!event.expiresAt().isAfter(Instant.now())) {
-            return SeatReservation.rejected(event, FailureReason.BOOKING_EXPIRED);
+    private SeatReservation reserveSeats(ReserveSeatsCommand command) {
+        if (!command.expiresAt().isAfter(Instant.now())) {
+            return SeatReservation.rejected(command.bookingId(), command.showId(), command.amount(),
+                    command.expiresAt(), ReservationFailureReason.BOOKING_EXPIRED);
         }
-        Set<String> requestedSeats = new HashSet<>(event.seatIds());
-        List<SeatInventory> seats = seatRepository.findSeatsForUpdate(event.showId(), requestedSeats);
+        Set<String> requestedSeats = new HashSet<>(command.seatIds());
+        List<SeatInventory> seats = seatRepository.findSeatsForUpdate(command.showId(), requestedSeats);
         if (!allAvailable(requestedSeats, seats)) {
-            return SeatReservation.rejected(event, FailureReason.SEATS_UNAVAILABLE);
+            return SeatReservation.rejected(command.bookingId(), command.showId(), command.amount(),
+                    command.expiresAt(), ReservationFailureReason.SEATS_UNAVAILABLE);
         }
-        seats.forEach(seat -> seat.lockFor(event.bookingId()));
-        return SeatReservation.locked(event);
+        seats.forEach(seat -> seat.lockFor(command.bookingId()));
+        return SeatReservation.locked(command.bookingId(), command.showId(), command.amount(), command.expiresAt());
     }
 
     private boolean allAvailable(Set<String> requestedSeats, List<SeatInventory> foundSeats) {
@@ -119,12 +117,12 @@ public class SeatInventoryService {
             reservation.confirm();
         } else {
             seats.forEach(SeatInventory::release);
-            reservation.release(FailureReason.PAYMENT_DECLINED);
+            reservation.release(ReservationFailureReason.PAYMENT_DECLINED);
         }
     }
 
     private void publish(SeatReservation reservation) {
-        outboxPublisher.publish(SEAT_RESERVED_TOPIC, reservation.getBookingId(), reservation.toEvent());
+        eventPublisher.publish(reservation);
         log.info("Reservation of booking {} is {} (reason: {})",
                 reservation.getBookingId(), reservation.getStatus(), reservation.getFailureReason());
     }

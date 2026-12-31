@@ -1,16 +1,13 @@
-package com.bigfito.inventory.service;
+package com.bigfito.inventory.application;
 
-import com.bigfito.events.BookingCreatedEvent;
-import com.bigfito.events.BookingPaymentEvent;
-import com.bigfito.events.FailureReason;
-import com.bigfito.events.SeatReservationEvent;
-import com.bigfito.events.SeatReservationStatus;
-import com.bigfito.inventory.entity.SeatInventory;
-import com.bigfito.inventory.entity.SeatReservation;
-import com.bigfito.inventory.entity.SeatStatus;
-import com.bigfito.inventory.repository.SeatInventoryRepository;
-import com.bigfito.inventory.repository.SeatReservationRepository;
-import com.bigfito.messaging.outbox.OutboxPublisher;
+import com.bigfito.inventory.application.port.SeatInventoryRepository;
+import com.bigfito.inventory.application.port.SeatReservationEventPublisher;
+import com.bigfito.inventory.application.port.SeatReservationRepository;
+import com.bigfito.inventory.domain.ReservationFailureReason;
+import com.bigfito.inventory.domain.ReservationStatus;
+import com.bigfito.inventory.domain.SeatInventory;
+import com.bigfito.inventory.domain.SeatReservation;
+import com.bigfito.inventory.domain.SeatStatus;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -27,14 +24,13 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
-import static com.bigfito.events.FailureReason.BOOKING_EXPIRED;
-import static com.bigfito.events.FailureReason.PAYMENT_DECLINED;
-import static com.bigfito.events.FailureReason.SEATS_UNAVAILABLE;
-import static com.bigfito.events.SeatReservationStatus.CONFIRMED;
-import static com.bigfito.events.SeatReservationStatus.LOCKED;
-import static com.bigfito.events.SeatReservationStatus.REJECTED;
-import static com.bigfito.events.SeatReservationStatus.RELEASED;
-import static com.bigfito.messaging.kafka.KafkaConstants.SEAT_RESERVED_TOPIC;
+import static com.bigfito.inventory.domain.ReservationFailureReason.BOOKING_EXPIRED;
+import static com.bigfito.inventory.domain.ReservationFailureReason.PAYMENT_DECLINED;
+import static com.bigfito.inventory.domain.ReservationFailureReason.SEATS_UNAVAILABLE;
+import static com.bigfito.inventory.domain.ReservationStatus.CONFIRMED;
+import static com.bigfito.inventory.domain.ReservationStatus.LOCKED;
+import static com.bigfito.inventory.domain.ReservationStatus.REJECTED;
+import static com.bigfito.inventory.domain.ReservationStatus.RELEASED;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -55,7 +51,7 @@ class SeatInventoryServiceTest {
     @Mock
     private SeatReservationRepository reservationRepository;
     @Mock
-    private OutboxPublisher outboxPublisher;
+    private SeatReservationEventPublisher eventPublisher;
     @InjectMocks
     private SeatInventoryService service;
 
@@ -112,7 +108,7 @@ class SeatInventoryServiceTest {
     @Test
     @DisplayName("Rejects an expired booking without looking at the seats")
     void rejectsExpiredBooking() {
-        service.handleBooking(new BookingCreatedEvent(BOOKING_ID, "user", SHOW_ID, List.of("A1"), AMOUNT,
+        service.handleBooking(new ReserveSeatsCommand(BOOKING_ID, SHOW_ID, List.of("A1"), AMOUNT,
                 Instant.now().minusSeconds(1)));
 
         verifyNoInteractions(seatRepository);
@@ -127,18 +123,18 @@ class SeatInventoryServiceTest {
         service.handleBooking(booking("A1"));
 
         verify(reservationRepository, never()).save(any());
-        verifyNoInteractions(seatRepository, outboxPublisher);
+        verifyNoInteractions(seatRepository, eventPublisher);
     }
 
     @Test
     @DisplayName("Sells the seats when the booking is paid")
     void confirmsPaidBooking() {
-        SeatReservation reservation = SeatReservation.locked(booking("A1"));
+        SeatReservation reservation = lockedReservation();
         SeatInventory seat = seat("A1", SeatStatus.LOCKED);
         when(reservationRepository.findForUpdate(BOOKING_ID)).thenReturn(Optional.of(reservation));
         when(seatRepository.findSeatsOfBookingsForUpdate(List.of(BOOKING_ID))).thenReturn(List.of(seat));
 
-        service.handlePayment(new BookingPaymentEvent(BOOKING_ID, true, AMOUNT));
+        service.handlePayment(BOOKING_ID, true);
 
         assertThat(seat.getStatus()).isEqualTo(SeatStatus.RESERVED);
         assertThat(seat.getCurrentBookingId()).isEqualTo(BOOKING_ID);
@@ -148,13 +144,12 @@ class SeatInventoryServiceTest {
     @Test
     @DisplayName("Gives the seats back when the payment is declined")
     void releasesDeclinedBooking() {
-        SeatReservation reservation = SeatReservation.locked(booking("A1"));
+        SeatReservation reservation = lockedReservation();
         SeatInventory seat = seat("A1", SeatStatus.LOCKED);
         when(reservationRepository.findForUpdate(BOOKING_ID)).thenReturn(Optional.of(reservation));
         when(seatRepository.findSeatsOfBookingsForUpdate(List.of(BOOKING_ID))).thenReturn(List.of(seat));
 
-        // The outgoing event carries the amount stored in the reservation, not the one in the payment event.
-        service.handlePayment(new BookingPaymentEvent(BOOKING_ID, false, AMOUNT + 100));
+        service.handlePayment(BOOKING_ID, false);
 
         assertThat(seat.isAvailable()).isTrue();
         assertThat(seat.getCurrentBookingId()).isNull();
@@ -165,15 +160,15 @@ class SeatInventoryServiceTest {
     @ValueSource(booleans = {true, false})
     @DisplayName("Ignores a payment event when the reservation is no longer locked")
     void ignoresPaymentOfFinishedReservation(boolean paid) {
-        SeatReservation reservation = SeatReservation.locked(booking("A1"));
+        SeatReservation reservation = lockedReservation();
         reservation.release(BOOKING_EXPIRED);
         when(reservationRepository.findForUpdate(BOOKING_ID)).thenReturn(Optional.of(reservation));
 
-        service.handlePayment(new BookingPaymentEvent(BOOKING_ID, paid, AMOUNT));
+        service.handlePayment(BOOKING_ID, paid);
 
         assertThat(reservation.getStatus()).isEqualTo(RELEASED);
         assertThat(reservation.getFailureReason()).isEqualTo(BOOKING_EXPIRED);
-        verifyNoInteractions(seatRepository, outboxPublisher);
+        verifyNoInteractions(seatRepository, eventPublisher);
     }
 
     @Test
@@ -181,17 +176,16 @@ class SeatInventoryServiceTest {
     void ignoresPaymentOfUnknownBooking() {
         when(reservationRepository.findForUpdate(BOOKING_ID)).thenReturn(Optional.empty());
 
-        service.handlePayment(new BookingPaymentEvent(BOOKING_ID, true, AMOUNT));
+        service.handlePayment(BOOKING_ID, true);
 
-        verifyNoInteractions(seatRepository, outboxPublisher);
+        verifyNoInteractions(seatRepository, eventPublisher);
     }
 
     @Test
     @DisplayName("Releases the expired reservations and reports how many")
     void releasesExpiredReservations() {
         SeatInventory seat = seat("A1", SeatStatus.LOCKED);
-        when(reservationRepository.findExpiredForUpdate(any(), anyInt()))
-                .thenReturn(List.of(SeatReservation.locked(booking("A1"))));
+        when(reservationRepository.findExpiredForUpdate(any(), anyInt())).thenReturn(List.of(lockedReservation()));
         when(seatRepository.findSeatsOfBookingsForUpdate(List.of(BOOKING_ID))).thenReturn(List.of(seat));
 
         assertThat(service.releaseExpiredReservations()).isEqualTo(1);
@@ -207,25 +201,33 @@ class SeatInventoryServiceTest {
 
         assertThat(service.releaseExpiredReservations()).isZero();
 
-        verifyNoInteractions(seatRepository, outboxPublisher);
+        verifyNoInteractions(seatRepository, eventPublisher);
     }
 
-    private void verifySavedAndPublished(SeatReservationStatus status, FailureReason reason) {
+    private void verifySavedAndPublished(ReservationStatus status, ReservationFailureReason reason) {
         var saved = ArgumentCaptor.forClass(SeatReservation.class);
         verify(reservationRepository).save(saved.capture());
         assertThat(saved.getValue().getStatus()).isEqualTo(status);
         assertThat(saved.getValue().getFailureReason()).isEqualTo(reason);
-        verifyPublished(status, reason);
+        verify(eventPublisher).publish(saved.getValue());
     }
 
-    private void verifyPublished(SeatReservationStatus status, FailureReason reason) {
-        verify(outboxPublisher).publish(SEAT_RESERVED_TOPIC, BOOKING_ID,
-                new SeatReservationEvent(BOOKING_ID, status, AMOUNT, reason));
+    private void verifyPublished(ReservationStatus status, ReservationFailureReason reason) {
+        var published = ArgumentCaptor.forClass(SeatReservation.class);
+        verify(eventPublisher).publish(published.capture());
+        assertThat(published.getValue())
+                .returns(BOOKING_ID, SeatReservation::getBookingId)
+                .returns(AMOUNT, SeatReservation::getAmount)
+                .returns(status, SeatReservation::getStatus)
+                .returns(reason, SeatReservation::getFailureReason);
     }
 
-    private static BookingCreatedEvent booking(String... seats) {
-        return new BookingCreatedEvent(BOOKING_ID, "user", SHOW_ID, List.of(seats), AMOUNT,
-                Instant.now().plusSeconds(60));
+    private static ReserveSeatsCommand booking(String... seats) {
+        return new ReserveSeatsCommand(BOOKING_ID, SHOW_ID, List.of(seats), AMOUNT, Instant.now().plusSeconds(60));
+    }
+
+    private static SeatReservation lockedReservation() {
+        return SeatReservation.locked(BOOKING_ID, SHOW_ID, AMOUNT, Instant.now().plusSeconds(60));
     }
 
     private static SeatInventory seat(String number, SeatStatus status) {

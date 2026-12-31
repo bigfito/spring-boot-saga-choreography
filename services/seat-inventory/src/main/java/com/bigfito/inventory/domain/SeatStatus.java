@@ -1,4 +1,4 @@
-package com.bigfito.inventory.entity;
+package com.bigfito.inventory.domain;
 
 public enum SeatStatus {
     AVAILABLE,

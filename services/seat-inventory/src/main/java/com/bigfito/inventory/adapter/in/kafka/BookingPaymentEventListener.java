@@ -1,7 +1,7 @@
-package com.bigfito.inventory.listener;
+package com.bigfito.inventory.adapter.in.kafka;
 
 import com.bigfito.events.BookingPaymentEvent;
-import com.bigfito.inventory.service.SeatInventoryService;
+import com.bigfito.inventory.application.SeatInventoryService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -25,6 +25,6 @@ public class BookingPaymentEventListener {
     @KafkaListener(topics = PAYMENT_EVENTS_TOPIC, groupId = SEAT_EVENT_GROUP)
     public void consume(@Payload @Valid BookingPaymentEvent event) {
         log.info("Received payment event for booking {} (paid: {})", event.bookingId(), event.paymentCompleted());
-        seatInventoryService.handlePayment(event);
+        seatInventoryService.handlePayment(event.bookingId(), event.paymentCompleted());
     }
 }

@@ -1,7 +1,8 @@
-package com.bigfito.inventory.listener;
+package com.bigfito.inventory.adapter.in.kafka;
 
 import com.bigfito.events.BookingCreatedEvent;
-import com.bigfito.inventory.service.SeatInventoryService;
+import com.bigfito.inventory.application.ReserveSeatsCommand;
+import com.bigfito.inventory.application.SeatInventoryService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -25,6 +26,7 @@ public class BookingCreatedEventListener {
     @KafkaListener(topics = MOVIE_BOOKING_EVENTS_TOPIC, groupId = SEAT_EVENT_GROUP)
     public void consume(@Payload @Valid BookingCreatedEvent event) {
         log.info("Received booking created event for booking {}", event.bookingId());
-        seatInventoryService.handleBooking(event);
+        seatInventoryService.handleBooking(new ReserveSeatsCommand(
+                event.bookingId(), event.showId(), event.seatIds(), event.amount(), event.expiresAt()));
     }
 }

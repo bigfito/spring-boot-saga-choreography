@@ -1,4 +1,4 @@
-package com.bigfito.inventory.entity;
+package com.bigfito.inventory.domain;
 
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;

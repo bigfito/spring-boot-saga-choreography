@@ -1,12 +1,12 @@
-package com.bigfito.inventory.job;
+package com.bigfito.inventory.adapter.in.scheduler;
 
-import com.bigfito.inventory.service.SeatInventoryService;
+import com.bigfito.inventory.application.SeatInventoryService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-import static com.bigfito.inventory.service.SeatInventoryService.EXPIRY_BATCH_SIZE;
+import static com.bigfito.inventory.application.SeatInventoryService.EXPIRY_BATCH_SIZE;
 
 /**
  * Releases the seats of the bookings nobody paid in time. Several instances can run it at once.

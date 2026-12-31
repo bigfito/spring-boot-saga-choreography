@@ -1,6 +1,6 @@
-package com.bigfito.inventory.job;
+package com.bigfito.inventory.adapter.in.scheduler;
 
-import com.bigfito.inventory.service.SeatInventoryService;
+import com.bigfito.inventory.application.SeatInventoryService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -8,7 +8,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import static com.bigfito.inventory.service.SeatInventoryService.EXPIRY_BATCH_SIZE;
+import static com.bigfito.inventory.application.SeatInventoryService.EXPIRY_BATCH_SIZE;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;

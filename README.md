@@ -1096,7 +1096,7 @@ Para recuperar un mensaje:
 4. **Escribe el mensaje en una línea**, con la cabecera `__TypeId__`, la clave y el contenido originales. Sin esa cabecera no se puede leer:
 
    ```text
-   __TypeId__:com.javatechie.events.SeatReservationEvent|CODIGO_DE_RESERVA|{"bookingId":"CODIGO_DE_RESERVA","status":"RELEASED","amount":1000,"reason":"BOOKING_EXPIRED"}
+   __TypeId__:com.bigfito.events.SeatReservationEvent|CODIGO_DE_RESERVA|{"bookingId":"CODIGO_DE_RESERVA","status":"RELEASED","amount":1000,"reason":"BOOKING_EXPIRED"}
    ```
 
 Repetir un mensaje es seguro: los servicios que ya lo procesaron lo ignoran.

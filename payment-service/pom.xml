@@ -3,7 +3,7 @@
 	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
 	<modelVersion>4.0.0</modelVersion>
 	<parent>
-		<groupId>com.javatechie</groupId>
+		<groupId>com.bigfito</groupId>
 		<artifactId>spring-boot-saga-choreography</artifactId>
 		<version>0.0.1-SNAPSHOT</version>
 	</parent>
@@ -13,7 +13,7 @@
 
 	<dependencies>
 		<dependency>
-			<groupId>com.javatechie</groupId>
+			<groupId>com.bigfito</groupId>
 			<artifactId>movie-booking-commons</artifactId>
 		</dependency>
 		<dependency>

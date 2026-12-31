@@ -1096,7 +1096,7 @@ To recover a message:
 4. **Type the message on one line**, with the original `__TypeId__` header, key and content. Without that header it cannot be read:
 
    ```text
-   __TypeId__:com.javatechie.events.SeatReservationEvent|BOOKING_CODE|{"bookingId":"BOOKING_CODE","status":"RELEASED","amount":1000,"reason":"BOOKING_EXPIRED"}
+   __TypeId__:com.bigfito.events.SeatReservationEvent|BOOKING_CODE|{"bookingId":"BOOKING_CODE","status":"RELEASED","amount":1000,"reason":"BOOKING_EXPIRED"}
    ```
 
 Repeating a message is safe: the services that already processed it ignore it.

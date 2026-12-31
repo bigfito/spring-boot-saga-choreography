@@ -38,7 +38,7 @@ spring:
       value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
       properties:
         spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JacksonJsonDeserializer
-        spring.json.trusted.packages: com.javatechie.events
+        spring.json.trusted.packages: com.bigfito.events
 
   devtools:
     livereload:

@@ -199,6 +199,13 @@ sequenceDiagram
 | 6 | Respuesta `202` y consulta posterior | La API responde sin esperar al cobro | El cliente tiene que consultar hasta conocer el resultado |
 | 7 | Un esquema por servicio en una sola instancia | Operación local sencilla | La instancia es un punto único de fallo, y los servicios comparten usuario: el aislamiento es una convención |
 | 8 | Contratos de eventos en un módulo compartido | Los tres servicios compilan contra las mismas clases | Un cambio incompatible obliga a coordinar el despliegue |
+| 9 | Arquitectura hexagonal pragmática, verificada con ArchUnit | Negocio y casos de uso aislados de Kafka, HTTP y contratos compartidos, sin duplicar las entidades JPA | Más clases (puertos, comandos y enums propios) y conversión explícita en los adaptadores |
+
+Cada servicio organiza su código en tres capas, cuyas dependencias apuntan siempre hacia dentro (`adapter` → `application` → `domain`):
+
+1. **`domain`**: entidades JPA, estados y reglas de negocio, sin conocer los eventos ni la infraestructura.
+2. **`application`**: casos de uso, comandos y puertos de salida (`application.port`).
+3. **`adapter`**: adaptadores de entrada (`in`: HTTP, consumidores de Kafka y tareas programadas) y de salida (`out`: repositorios Spring Data, publicación en el *outbox* y pasarela de pago), que nunca se llaman entre sí.
 
 ---
 

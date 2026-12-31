@@ -199,6 +199,13 @@ sequenceDiagram
 | 6 | `202` response and later lookup | The API answers without waiting for the charge | The client has to poll until the outcome is known |
 | 7 | One schema per service in a single instance | Simple local operation | The instance is a single point of failure, and the services share a user: isolation is a convention |
 | 8 | Event contracts in a shared module | The three services compile against the same classes | An incompatible change requires a coordinated deployment |
+| 9 | Pragmatic hexagonal architecture, checked with ArchUnit | Domain and use cases isolated from Kafka, HTTP and shared contracts, without duplicating the JPA entities | More classes (ports, commands and dedicated enums) and explicit mapping in the adapters |
+
+Each service organizes its code into three layers whose dependencies always point inward (`adapter` → `application` → `domain`):
+
+1. **`domain`**: JPA entities, states and business rules, unaware of events or infrastructure.
+2. **`application`**: use cases, commands and outbound ports (`application.port`).
+3. **`adapter`**: inbound (`in`: HTTP, Kafka listeners and scheduled jobs) and outbound (`out`: Spring Data repositories, outbox publishers and payment gateway) adapters, which never call each other.
 
 ---
 

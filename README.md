@@ -68,6 +68,7 @@
 7. [Pruebas](#7--pruebas)
 8. [Límites conocidos](#8--límites-conocidos)
 9. [Origen del proyecto](#9--origen-del-proyecto)
+10. [Licencia](#10--licencia)
 
 ---
 
@@ -1127,3 +1128,12 @@ Solo hace falta tener Docker en marcha: las pruebas de integración crean su pro
 ## 9. 🌱 Origen del proyecto
 
 Este proyecto nació como un *fork* de [saga-choreography](https://github.com/Java-Techie-jt/saga-choreography), de Basant Kumar Hota (Java Techie), y desde entonces evoluciona por separado. Sus commits originales se conservan en el historial.
+
+---
+
+## 10. 📄 Licencia
+
+El código de Adolfo Orozco se publica con la [licencia MIT](LICENSE). No cubre dos partes:
+
+1. Los fragmentos que proceden del [proyecto original](#9--origen-del-proyecto): pertenecen a su autor, que no ha publicado una licencia.
+2. Los scripts de Maven Wrapper (`mvnw` y `mvnw.cmd`): usan la licencia Apache 2.0.

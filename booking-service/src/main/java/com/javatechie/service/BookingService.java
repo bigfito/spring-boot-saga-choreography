@@ -1,74 +1,97 @@
 package com.javatechie.service;
 
+import com.javatechie.config.BookingProperties;
 import com.javatechie.entity.Booking;
-import com.javatechie.events.BookingCreatedEvent;
-import com.javatechie.messaging.BookingEventProducer;
+import com.javatechie.events.SeatReservationEvent;
+import com.javatechie.exception.BookingNotFoundException;
+import com.javatechie.outbox.OutboxPublisher;
 import com.javatechie.repository.BookingRepository;
 import com.javatechie.request.BookingRequest;
 import com.javatechie.response.BookingResponse;
-import com.javatechie.utils.mapper.EntityToBookingResponseMapper;
 import com.javatechie.utils.mapper.BookingRequestToEntityMapper;
+import com.javatechie.utils.mapper.EntityToBookingCreatedEventMapper;
+import com.javatechie.utils.mapper.EntityToBookingResponseMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 
+import static com.javatechie.common.KafkaConfigProperties.MOVIE_BOOKING_EVENTS_TOPIC;
+
+/**
+ * Starts the saga of each booking and applies its outcome.
+ */
 @Service
 @Slf4j
 public class BookingService {
 
     private final BookingRepository bookingRepository;
+    private final OutboxPublisher outboxPublisher;
+    private final Duration expiration;
 
-    private final BookingEventProducer bookingEventProducer;
-
-    public BookingService(BookingRepository bookingRepository, BookingEventProducer bookingEventProducer) {
-        this.bookingEventProducer = bookingEventProducer;
+    public BookingService(BookingRepository bookingRepository, OutboxPublisher outboxPublisher,
+                          BookingProperties properties) {
         this.bookingRepository = bookingRepository;
+        this.outboxPublisher = outboxPublisher;
+        this.expiration = properties.expiration();
     }
 
     /**
-     * Reserves seats for a given show and user.
-     * Validates the request, maps it to an entity, persists it and returns a response DTO.
+     * Stores the booking as PENDING together with the event that starts the saga.
      *
-     * @param request the seat reservation request
-     * @return SeatReserveResponse containing reservation details
-     * @throws IllegalArgumentException if the request is invalid
+     * @return the PENDING booking: its outcome is known later, see {@link #findBooking(String)}
      */
-
+    @Transactional
     public BookingResponse bookSeats(BookingRequest request) {
-
-        log.info("Booking seats for user {} for show {}", request.userId(), request.showId());
-
-        // Map request -> entity
-        var reservationEntity = BookingRequestToEntityMapper.map(request);
-
-        // Persist and map to response
-        var savedReservation = bookingRepository.save(reservationEntity);
-
-        // Publish booking created event
-        var bookingCreatedEvent = buildBookingCreateEvents(savedReservation);
-        bookingEventProducer.publishBookingEvents(bookingCreatedEvent);
-
-        var response = EntityToBookingResponseMapper.map(savedReservation);
-
-        log.info("Seats confirmed with reservation id {}", response.reservationId());
-        return response;
+        Booking booking = bookingRepository.save(BookingRequestToEntityMapper.map(request, expiration));
+        outboxPublisher.publish(MOVIE_BOOKING_EVENTS_TOPIC, booking.getBookingCode(),
+                EntityToBookingCreatedEventMapper.map(booking));
+        log.info("Booking {} stored as PENDING until {}", booking.getBookingCode(), booking.getExpiresAt());
+        return EntityToBookingResponseMapper.map(booking);
     }
 
-    private BookingCreatedEvent buildBookingCreateEvents(Booking savedReservation) {
-        return new BookingCreatedEvent(savedReservation.getBookingCode(), savedReservation.getUserId(), savedReservation.getShowId(), savedReservation.getSeatIds(), savedReservation.getAmount());
+    /**
+     * @throws BookingNotFoundException if no booking has that reservation id
+     */
+    @Transactional(readOnly = true)
+    public BookingResponse findBooking(String reservationId) {
+        return bookingRepository.findByBookingCode(reservationId)
+                .map(EntityToBookingResponseMapper::map)
+                .orElseThrow(() -> new BookingNotFoundException(reservationId));
     }
 
+    /**
+     * Applies the outcome of the saga. It is safe to receive the same event more than once: only PENDING
+     * bookings change.
+     */
+    @Transactional
+    public void applySeatReservation(SeatReservationEvent event) {
+        bookingRepository.findByBookingCode(event.bookingId()).ifPresentOrElse(
+                booking -> applyIfPending(booking, event),
+                () -> log.warn("Event {} ignored: booking {} does not exist", event.status(), event.bookingId()));
+    }
 
-    public void handleBookingOnSeatReservationFailure(String bookingId) {
-        log.info("BookingService:: Handling booking failure for bookingId {}", bookingId);
-        var bookingDetails=bookingRepository.findByBookingCode(bookingId);
-        if(bookingDetails!=null){
-            bookingDetails.setStatus("FAILED");
-            bookingRepository.save(bookingDetails);
-            log.info("BookingService:: Booking marked as FAILED for bookingId {}", bookingId);
-        }else{
-            log.warn("BookingService:: No booking found with bookingId {}", bookingId);
+    private void applyIfPending(Booking booking, SeatReservationEvent event) {
+        if (!booking.isPending()) {
+            log.info("Event {} ignored: booking {} already finished as {}",
+                    event.status(), booking.getBookingCode(), booking.getStatus());
+            return;
         }
+        switch (event.status()) {
+            case LOCKED -> log.debug("Seats of booking {} are held, waiting for the payment", booking.getBookingCode());
+            case CONFIRMED -> confirm(booking);
+            case REJECTED, RELEASED -> fail(booking, event);
+        }
+    }
 
+    private void confirm(Booking booking) {
+        booking.confirm();
+        log.info("Booking {} confirmed", booking.getBookingCode());
+    }
+
+    private void fail(Booking booking, SeatReservationEvent event) {
+        booking.fail(event.reason());
+        log.info("Booking {} failed: {}", booking.getBookingCode(), event.reason());
     }
 }

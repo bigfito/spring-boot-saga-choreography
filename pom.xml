@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+	<modelVersion>4.0.0</modelVersion>
+	<parent>
+		<groupId>org.springframework.boot</groupId>
+		<artifactId>spring-boot-starter-parent</artifactId>
+		<version>4.2.0</version>
+		<relativePath/> <!-- lookup parent from repository -->
+	</parent>
+	<groupId>com.javatechie</groupId>
+	<artifactId>spring-boot-saga-choreography</artifactId>
+	<version>0.0.1-SNAPSHOT</version>
+	<packaging>pom</packaging>
+	<name>spring-boot-saga-choreography</name>
+	<description>Movie booking saga (choreography) with Spring Boot and Kafka</description>
+
+	<modules>
+		<module>movie-booking-commons</module>
+		<module>booking-service</module>
+		<module>seat-inventory-service</module>
+		<module>payment-service</module>
+	</modules>
+
+	<properties>
+		<java.version>25</java.version>
+		<springdoc.version>3.3.1</springdoc.version>
+
+		<!-- Patch releases newer than the ones managed by Spring Boot 4.2.0.
+		     They match Spring Boot 4.2.1: remove them when upgrading Boot. -->
+		<spring-kafka.version>4.2.1</spring-kafka.version>
+		<spring-data-bom.version>2026.1.1</spring-data-bom.version>
+		<hibernate.version>7.4.18.Final</hibernate.version>
+	</properties>
+
+	<dependencyManagement>
+		<dependencies>
+			<dependency>
+				<groupId>com.javatechie</groupId>
+				<artifactId>movie-booking-commons</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>org.springdoc</groupId>
+				<artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+				<version>${springdoc.version}</version>
+			</dependency>
+		</dependencies>
+	</dependencyManagement>
+
+	<build>
+		<pluginManagement>
+			<plugins>
+				<plugin>
+					<groupId>org.apache.maven.plugins</groupId>
+					<artifactId>maven-compiler-plugin</artifactId>
+					<configuration>
+						<annotationProcessorPaths>
+							<path>
+								<groupId>org.projectlombok</groupId>
+								<artifactId>lombok</artifactId>
+							</path>
+						</annotationProcessorPaths>
+					</configuration>
+				</plugin>
+				<plugin>
+					<groupId>org.springframework.boot</groupId>
+					<artifactId>spring-boot-maven-plugin</artifactId>
+					<configuration>
+						<excludes>
+							<exclude>
+								<groupId>org.projectlombok</groupId>
+								<artifactId>lombok</artifactId>
+							</exclude>
+						</excludes>
+					</configuration>
+					<executions>
+						<execution>
+							<!-- Version shown by /actuator/info -->
+							<goals>
+								<goal>build-info</goal>
+							</goals>
+							<configuration>
+								<!-- The parent fixes the build date for reproducible builds, so it would be misleading -->
+								<time>off</time>
+							</configuration>
+						</execution>
+					</executions>
+				</plugin>
+			</plugins>
+		</pluginManagement>
+	</build>
+
+</project>

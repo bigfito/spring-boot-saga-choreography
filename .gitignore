@@ -1,0 +1,15 @@
+# Maven
+target/
+
+# IntelliJ IDEA
+.idea/
+*.iml
+*.iws
+*.ipr
+out/
+
+# Local credentials
+.env
+
+# Local data of PostgreSQL and Kafka
+/data/

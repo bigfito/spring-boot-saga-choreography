@@ -1,52 +1,72 @@
 package com.javatechie.service;
 
-import com.javatechie.PaymentEventsProducer;
+import com.javatechie.entity.Payment;
+import com.javatechie.entity.PaymentStatus;
 import com.javatechie.events.BookingPaymentEvent;
-import com.javatechie.events.SeatReservedEvent;
-import com.javatechie.exception.PaymentServiceException;
+import com.javatechie.events.SeatReservationEvent;
+import com.javatechie.outbox.OutboxPublisher;
+import com.javatechie.repository.PaymentRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import static com.javatechie.common.KafkaConfigProperties.PAYMENT_EVENTS_TOPIC;
 
+/**
+ * Simulated payment gateway. Every operation can be repeated for the same booking without charging or refunding twice.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class PaymentService {
 
-    private final KafkaTemplate<String, Object> kafkaTemplate;
+    private static final long MAX_AMOUNT = 2_000;
 
-    @Autowired
-    private PaymentEventsProducer eventsProducer;
+    private final PaymentRepository paymentRepository;
+    private final OutboxPublisher outboxPublisher;
 
-
-    public void processPayment(SeatReservedEvent event) {
-
-        try {
-            log.info("Processing payment for bookingId: {}", event.bookingId());
-
-            // Simulate payment failure scenario
-            if (event.amount() > 2000) {
-                log.info("Payment amount exceeds limit for bookingId: {}", event.bookingId());
-                // failure events
-                eventsProducer.publishPaymentFailureEvent(event);
-                //throw new RuntimeException("Payment amount exceeds limit");
-            }else{
-                // success event
-                kafkaTemplate.send("payment-events",
-                        new BookingPaymentEvent(event.bookingId(), true, event.amount()));
-                eventsProducer.publishPaymentSuccessEvent(event);
-                log.info("✅ Payment successful for bookingId: {}", event.bookingId());
-
-            }
-
-
-        }catch (Exception e){
-            log.error("❌ Payment failed for bookingId: {}. Reason: {}", event.bookingId(), e.getMessage());
-            throw new PaymentServiceException("Payment processing failed for bookingId: " + event.bookingId());
+    /**
+     * Charges the booking and announces the result, unless the booking already has a payment.
+     */
+    @Transactional
+    public void charge(SeatReservationEvent event) {
+        String bookingId = event.bookingId();
+        if (paymentRepository.existsById(bookingId)) {
+            log.info("Booking {} already has a payment, it is not charged again", bookingId);
+            return;
         }
+        PaymentStatus status = simulateCharge(event.amount());
+        paymentRepository.save(new Payment(bookingId, event.amount(), status));
+        outboxPublisher.publish(PAYMENT_EVENTS_TOPIC, bookingId,
+                new BookingPaymentEvent(bookingId, status == PaymentStatus.COMPLETED, event.amount()));
+        log.info("Payment of booking {} for {}: {}", bookingId, event.amount(), status);
     }
 
+    /**
+     * Refunds the booking if it was charged. If it has no payment yet, blocks any later charge.
+     */
+    @Transactional
+    public void cancel(SeatReservationEvent event) {
+        paymentRepository.findForUpdateByBookingId(event.bookingId())
+                .ifPresentOrElse(this::refundIfCharged, () -> blockLaterCharge(event));
+    }
+
+    private PaymentStatus simulateCharge(long amount) {
+        return amount > MAX_AMOUNT ? PaymentStatus.DECLINED : PaymentStatus.COMPLETED;
+    }
+
+    private void refundIfCharged(Payment payment) {
+        if (payment.getStatus() != PaymentStatus.COMPLETED) {
+            log.info("Nothing to refund for booking {}, its payment is {}", payment.getBookingId(), payment.getStatus());
+            return;
+        }
+        payment.markRefunded();
+        log.info("Refunded {} to booking {}", payment.getAmount(), payment.getBookingId());
+    }
+
+    private void blockLaterCharge(SeatReservationEvent event) {
+        paymentRepository.save(new Payment(event.bookingId(), event.amount(), PaymentStatus.CANCELLED));
+        log.info("Booking {} was released before being charged, its payment is cancelled", event.bookingId());
+    }
 }

@@ -1,28 +1,18 @@
 spring:
-  datasource:
-    driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://localhost:3306/javatechie
-    username: root
-    password: Password
+  application:
+    name: booking-service
+  config:
+    import: classpath:saga-defaults.yml
 
-  jpa:
-    show-sql: true
-    hibernate:
-      ddl-auto: update
-      naming:
-        physical-strategy: org.hibernate.boot.model.naming.PhysicalNamingStrategyStandardImpl
-    properties:
-      hibernate:
-        dialect: org.hibernate.dialect.MySQLDialect
+server:
+  port: 9191
 
-  kafka:
-    bootstrap-servers: localhost:9092
-    producer:
-      key-serializer: org.apache.kafka.common.serialization.StringSerializer
-      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
-    consumer:
-      group-id: booking-event-group
-      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
-      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
-      properties:
-        spring.json.trusted.packages: "*"
+app:
+  schema: booking
+  booking:
+    # Time the saga has to confirm a booking before it fails.
+    expiration: 2m
+  security:
+    username: ${BOOKING_API_USERNAME:booking-client}
+    # Empty on purpose when the variable is missing: ApiSecurityProperties rejects it and the service does not start.
+    password: ${BOOKING_API_PASSWORD:}

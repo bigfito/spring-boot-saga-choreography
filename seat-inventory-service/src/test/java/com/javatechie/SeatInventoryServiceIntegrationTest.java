@@ -1,0 +1,481 @@
+package com.javatechie;
+
+import com.javatechie.entity.SeatInventory;
+import com.javatechie.events.BookingCreatedEvent;
+import com.javatechie.events.BookingPaymentEvent;
+import com.javatechie.events.FailureReason;
+import com.javatechie.events.SeatReservationEvent;
+import com.javatechie.events.SeatReservationStatus;
+import com.javatechie.outbox.OutboxRelay;
+import com.javatechie.repository.SeatInventoryRepository;
+import com.javatechie.service.SeatInventoryService;
+import com.javatechie.utils.enums.SeatStatus;
+import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Import;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
+import org.springframework.kafka.annotation.KafkaListener;
+import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.client.RestClient;
+import tools.jackson.databind.json.JsonMapper;
+
+import javax.sql.DataSource;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.function.IntFunction;
+import java.util.function.Supplier;
+import java.util.stream.IntStream;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
+
+import static com.javatechie.common.KafkaConfigProperties.DEAD_LETTER_SUFFIX;
+import static com.javatechie.common.KafkaConfigProperties.MOVIE_BOOKING_EVENTS_TOPIC;
+import static com.javatechie.common.KafkaConfigProperties.PAYMENT_EVENTS_TOPIC;
+import static com.javatechie.common.KafkaConfigProperties.SEAT_RESERVED_TOPIC;
+import static com.javatechie.events.FailureReason.BOOKING_EXPIRED;
+import static com.javatechie.events.FailureReason.PAYMENT_DECLINED;
+import static com.javatechie.events.FailureReason.SEATS_UNAVAILABLE;
+import static com.javatechie.events.SeatReservationStatus.CONFIRMED;
+import static com.javatechie.events.SeatReservationStatus.LOCKED;
+import static com.javatechie.events.SeatReservationStatus.REJECTED;
+import static com.javatechie.events.SeatReservationStatus.RELEASED;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
+
+/**
+ * Runs the service against a real PostgreSQL and Kafka. Every test uses its own show, so they are independent.
+ * <p>
+ * The scheduled jobs are practically disabled and called by hand: that way the outbox rows can be checked before
+ * they are sent, and nothing expires in the middle of a test.
+ */
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT,
+        properties = {"app.outbox.poll-interval=1h", "app.reservation.expiry-check-interval=1h"})
+@Import({TestcontainersConfiguration.class, SeatInventoryServiceIntegrationTest.PublishedEvents.class})
+class SeatInventoryServiceIntegrationTest {
+
+    private static final long AMOUNT = 750;
+    private static final Duration TIMEOUT = Duration.ofSeconds(30);
+
+    @Autowired
+    private SeatInventoryService service;
+    @Autowired
+    private SeatInventoryRepository seatRepository;
+    @Autowired
+    private OutboxRelay outboxRelay;
+    @Autowired
+    private PublishedEvents publishedEvents;
+    @Autowired
+    private KafkaTemplate<String, Object> kafkaTemplate;
+    @Autowired
+    private JdbcTemplate jdbc;
+    @Autowired
+    private TransactionTemplate transaction;
+    @Autowired
+    private JsonMapper jsonMapper;
+    @Autowired
+    private Flyway flyway;
+    @Autowired
+    private DataSource dataSource;
+    @LocalServerPort
+    private int port;
+
+    private final String showId = "SHOW-" + UUID.randomUUID();
+    private final String bookingId = newBookingId();
+
+    @Test
+    @DisplayName("Through Kafka: a paid booking ends with its seats RESERVED and publishes LOCKED and CONFIRMED")
+    void paidBookingIsConfirmed() {
+        createSeats("A1", "A2", "A3");
+
+        kafkaTemplate.send(MOVIE_BOOKING_EVENTS_TOPIC, bookingId, booking(bookingId, "A1", "A2"));
+        awaitPublished(event(LOCKED, null));
+        assertThat(seatStatuses()).containsExactly("A1:LOCKED", "A2:LOCKED", "A3:AVAILABLE");
+
+        kafkaTemplate.send(PAYMENT_EVENTS_TOPIC, bookingId, payment(true));
+        awaitPublished(event(LOCKED, null), event(CONFIRMED, null));
+        assertThat(seatStatuses()).containsExactly("A1:RESERVED", "A2:RESERVED", "A3:AVAILABLE");
+        assertThat(reservationStatus(bookingId)).isEqualTo(CONFIRMED);
+    }
+
+    @Test
+    @DisplayName("Through Kafka: invalid events go to the dead letter topics and change nothing")
+    void invalidEventsChangeNothing() {
+        createSeats("A1");
+        String unpaidBooking = newBookingId();
+        service.handleBooking(booking(unpaidBooking, "A1"));
+
+        kafkaTemplate.send(MOVIE_BOOKING_EVENTS_TOPIC, bookingId, booking(bookingId));
+        kafkaTemplate.send(PAYMENT_EVENTS_TOPIC, unpaidBooking, new BookingPaymentEvent(unpaidBooking, true, 0));
+
+        await().atMost(TIMEOUT).untilAsserted(() ->
+                assertThat(publishedEvents.deadLetterKeys()).contains(bookingId, unpaidBooking));
+        assertThat(outbox(bookingId)).isEmpty();
+        assertThat(reservationStatus(unpaidBooking)).isEqualTo(LOCKED);
+        assertThat(seatStatuses()).containsExactly("A1:LOCKED");
+    }
+
+    @Test
+    void neverStoresAnInvalidSeat() {
+        var seat = SeatInventory.builder().showId(showId).seatNumber(" ").status(SeatStatus.AVAILABLE).build();
+
+        assertThatThrownBy(() -> seatRepository.save(seat))
+                .hasStackTraceContaining("seatNumber").hasStackTraceContaining("theaterId");
+    }
+
+    @Test
+    @DisplayName("A declined payment gives the seats back")
+    void declinedPaymentReleasesTheSeats() {
+        createSeats("A1", "A2");
+        service.handleBooking(booking(bookingId, "A1", "A2"));
+
+        service.handlePayment(payment(false));
+
+        assertThat(seatStatuses()).containsExactly("A1:AVAILABLE", "A2:AVAILABLE");
+        assertThat(outbox(bookingId)).containsExactly(event(LOCKED, null), event(RELEASED, PAYMENT_DECLINED));
+    }
+
+    @Test
+    @DisplayName("A booking with a seat that does not exist is rejected and the other seats stay available")
+    void missingSeatIsRejected() {
+        createSeats("A1");
+
+        service.handleBooking(booking(bookingId, "A1", "Z9"));
+
+        assertThat(seatStatuses()).containsExactly("A1:AVAILABLE");
+        assertThat(reservationStatus(bookingId)).isEqualTo(REJECTED);
+        assertThat(outbox(bookingId)).containsExactly(event(REJECTED, SEATS_UNAVAILABLE));
+    }
+
+    @Test
+    @DisplayName("A duplicated booking changes nothing, neither while it is LOCKED nor after it is RELEASED")
+    void duplicatedBookingIsIgnored() {
+        createSeats("A1");
+        BookingCreatedEvent booking = booking(bookingId, "A1");
+        service.handleBooking(booking);
+
+        service.handleBooking(booking);
+        assertThat(seatStatuses()).containsExactly("A1:LOCKED");
+        assertThat(outbox(bookingId)).containsExactly(event(LOCKED, null));
+
+        service.handlePayment(payment(false));
+        service.handleBooking(booking);
+        assertThat(seatStatuses()).containsExactly("A1:AVAILABLE");
+        assertThat(reservationStatus(bookingId)).isEqualTo(RELEASED);
+        assertThat(outbox(bookingId)).containsExactly(event(LOCKED, null), event(RELEASED, PAYMENT_DECLINED));
+    }
+
+    @Test
+    @DisplayName("A duplicate processed at the same time fails on the primary key instead of overwriting the first one")
+    void simultaneousDuplicateDoesNotOverwrite() {
+        createSeats("A1");
+        BookingCreatedEvent booking = booking(bookingId, "A1");
+
+        CompletableFuture<Void> duplicate = transaction.execute(status -> {
+            service.handleBooking(booking);
+            // The duplicate cannot see the reservation yet: it goes on and waits for the seat.
+            return runAsyncUntilItWaitsForALock(() -> service.handleBooking(booking));
+        });
+
+        assertThatThrownBy(() -> duplicate.get(TIMEOUT.toSeconds(), TimeUnit.SECONDS))
+                .hasCauseInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("seat_reservation_pkey");
+        assertThat(seatStatuses()).containsExactly("A1:LOCKED");
+        assertThat(reservationStatus(bookingId)).isEqualTo(LOCKED);
+        assertThat(outbox(bookingId)).containsExactly(event(LOCKED, null));
+    }
+
+    @Test
+    @DisplayName("A booking that arrives after its deadline is rejected")
+    void expiredBookingIsRejected() {
+        createSeats("A1");
+
+        service.handleBooking(new BookingCreatedEvent(bookingId, "user", showId, List.of("A1"), AMOUNT,
+                Instant.now().minusSeconds(1)));
+
+        assertThat(seatStatuses()).containsExactly("A1:AVAILABLE");
+        assertThat(outbox(bookingId)).containsExactly(event(REJECTED, BOOKING_EXPIRED));
+    }
+
+    @Test
+    @DisplayName("An expired lock is released once and a late payment is ignored")
+    void expiredLockIsReleased() {
+        createSeats("A1");
+        service.handleBooking(booking(bookingId, "A1"));
+        expire(bookingId);
+
+        assertThat(service.releaseExpiredReservations()).isEqualTo(1);
+        assertThat(service.releaseExpiredReservations()).isZero();
+        service.handlePayment(payment(true));
+
+        assertThat(seatStatuses()).containsExactly("A1:AVAILABLE");
+        assertThat(outbox(bookingId)).containsExactly(event(LOCKED, null), event(RELEASED, BOOKING_EXPIRED));
+    }
+
+    @Test
+    @DisplayName("The expiry job skips a reservation that a payment event is changing")
+    void paymentWinsTheRace() {
+        createSeats("A1");
+        service.handleBooking(booking(bookingId, "A1"));
+        expire(bookingId);
+
+        transaction.executeWithoutResult(status -> {
+            service.handlePayment(payment(true));
+            // Another connection, while the payment is not committed yet.
+            assertThat(CompletableFuture.supplyAsync(service::releaseExpiredReservations)
+                    .orTimeout(TIMEOUT.toSeconds(), TimeUnit.SECONDS).join()).isZero();
+        });
+
+        assertThat(service.releaseExpiredReservations()).isZero();
+        assertThat(seatStatuses()).containsExactly("A1:RESERVED");
+        assertThat(outbox(bookingId)).containsExactly(event(LOCKED, null), event(CONFIRMED, null));
+    }
+
+    @Test
+    @DisplayName("A payment event waits for the expiry job that is releasing its reservation and then does nothing")
+    void expiryWinsTheRace() throws Exception {
+        createSeats("A1");
+        service.handleBooking(booking(bookingId, "A1"));
+        expire(bookingId);
+
+        CompletableFuture<Void> latePayment = transaction.execute(status -> {
+            assertThat(service.releaseExpiredReservations()).isEqualTo(1);
+            return runAsyncUntilItWaitsForALock(() -> service.handlePayment(payment(true)));
+        });
+        latePayment.get(TIMEOUT.toSeconds(), TimeUnit.SECONDS);
+
+        assertThat(seatStatuses()).containsExactly("A1:AVAILABLE");
+        assertThat(outbox(bookingId)).containsExactly(event(LOCKED, null), event(RELEASED, BOOKING_EXPIRED));
+    }
+
+    @Test
+    @DisplayName("Many simultaneous bookings of the same seat have exactly one winner")
+    void concurrentBookingsHaveOneWinner() throws Exception {
+        createSeats("A1");
+
+        List<SeatReservationStatus> outcomes = bookTogether(20, i -> List.of("A1"));
+
+        assertThat(outcomes).containsOnlyOnce(LOCKED);
+        assertThat(outcomes.stream().filter(REJECTED::equals)).hasSize(19);
+        assertThat(seatStatuses()).containsExactly("A1:LOCKED");
+    }
+
+    @Test
+    @DisplayName("Bookings that overlap in a different order do not deadlock and never share a seat")
+    void overlappingBookingsDoNotDeadlock() throws Exception {
+        createSeats("A1", "A2", "A3", "A4");
+        List<List<String>> requests = List.of(List.of("A1", "A2", "A3"), List.of("A3", "A2", "A1"),
+                List.of("A4", "A3", "A2"), List.of("A2", "A4"));
+
+        // A deadlock would make one of the bookings fail with an exception.
+        List<SeatReservationStatus> outcomes = bookTogether(40, i -> requests.get(i % requests.size()));
+
+        // Every request includes A2, so only one of them can win.
+        assertThat(outcomes).containsOnlyOnce(LOCKED);
+        assertThat(outcomes.stream().filter(REJECTED::equals)).hasSize(39);
+    }
+
+    @Test
+    @DisplayName("Seats are always locked by id, whatever their number or position in the table")
+    void seatsAreLockedInIdOrder() {
+        createSeats("A3", "A1", "A2");
+        // Updating the seat moves it to the end of the table, so a plain scan would not return it first.
+        jdbc.update("update seat_inventory set last_updated = now() where show_id = ? and seat_number = 'A3'", showId);
+        List<String> requested = List.of("A1", "A2", "A3");
+
+        assertThat(lockedSeats(() -> seatRepository.findSeatsForUpdate(showId, requested)))
+                .containsExactly("A3", "A1", "A2");
+
+        service.handleBooking(booking(bookingId, "A1", "A2", "A3"));
+        jdbc.update("update seat_inventory set last_updated = now() where show_id = ? and seat_number = 'A3'", showId);
+        assertThat(lockedSeats(() -> seatRepository.findSeatsOfBookingsForUpdate(List.of(bookingId))))
+                .containsExactly("A3", "A1", "A2");
+    }
+
+    @Test
+    @DisplayName("The demo seats are loaded, and loading them again neither duplicates nor resets them")
+    void demoSeatsAreLoadedOnce() {
+        assertThat(demoSeats()).isEqualTo(15);
+        jdbc.update("update seat_inventory set status = 'RESERVED', current_booking_id = 'sold' "
+                + "where show_id = 'SHOW_101' and seat_number = 'A1'");
+
+        assertThat(flyway.migrate().migrationsExecuted).isZero();
+        new ResourceDatabasePopulator(new ClassPathResource("db/demo/R__demo_seats.sql")).execute(dataSource);
+
+        assertThat(demoSeats()).isEqualTo(15);
+        assertThat(jdbc.queryForObject("select status from seat_inventory "
+                + "where show_id = 'SHOW_101' and seat_number = 'A1'", String.class)).isEqualTo("RESERVED");
+    }
+
+    @Test
+    @DisplayName("The demo seats can be turned off in a database that already loaded them")
+    void demoSeatsCanBeTurnedOff() {
+        Flyway withoutDemo = Flyway.configure().configuration(flyway.getConfiguration())
+                .locations("classpath:db/migration").load();
+
+        assertThat(withoutDemo.migrate().success).isTrue();
+    }
+
+    @Test
+    @DisplayName("The health endpoint is UP")
+    void healthIsUp() {
+        String health = RestClient.create("http://localhost:" + port).get().uri("/actuator/health")
+                .retrieve().body(String.class);
+
+        assertThat(jsonMapper.readTree(health).get("status").asString()).isEqualTo("UP");
+    }
+
+    // ---- Actions ----
+
+    private List<SeatReservationStatus> bookTogether(int bookings, IntFunction<List<String>> seats)
+            throws Exception {
+        List<String> bookingIds = IntStream.range(0, bookings).mapToObj(i -> newBookingId()).toList();
+        List<Callable<Void>> tasks = new ArrayList<>();
+        for (int i = 0; i < bookings; i++) {
+            BookingCreatedEvent booking = booking(bookingIds.get(i), seats.apply(i).toArray(String[]::new));
+            tasks.add(() -> {
+                service.handleBooking(booking);
+                return null;
+            });
+        }
+        for (Future<Void> result : runTogether(tasks)) {
+            result.get();
+        }
+        return bookingIds.stream().map(this::reservationStatus).toList();
+    }
+
+    /** Starts every task at the same moment and waits for all of them. */
+    private static <T> List<Future<T>> runTogether(List<Callable<T>> tasks) {
+        var start = new CountDownLatch(1);
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            List<Future<T>> results = tasks.stream().map(task -> executor.submit(() -> {
+                start.await();
+                return task.call();
+            })).toList();
+            start.countDown();
+            return results;
+        }
+    }
+
+    private CompletableFuture<Void> runAsyncUntilItWaitsForALock(Runnable action) {
+        CompletableFuture<Void> result = CompletableFuture.runAsync(action);
+        await().atMost(TIMEOUT).until(this::someoneIsWaitingForALock);
+        return result;
+    }
+
+    private void createSeats(String... seatNumbers) {
+        for (String seatNumber : seatNumbers) {
+            jdbc.update("insert into seat_inventory (theater_id, show_id, seat_number, screen_id, status, last_updated) "
+                    + "values ('T1', ?, ?, 'S1', 'AVAILABLE', now())", showId, seatNumber);
+        }
+    }
+
+    private void expire(String bookingId) {
+        jdbc.update("update seat_reservation set expires_at = now() - interval '1 second' where booking_id = ?",
+                bookingId);
+    }
+
+    // ---- Checks ----
+
+    private void awaitPublished(SeatReservationEvent... expected) {
+        await().atMost(TIMEOUT).untilAsserted(() -> {
+            outboxRelay.relayPendingEvents();
+            assertThat(publishedEvents.of(bookingId)).containsExactly(expected);
+        });
+    }
+
+    private List<String> seatStatuses() {
+        return jdbc.queryForList("select seat_number || ':' || status from seat_inventory "
+                + "where show_id = ? order by seat_number", String.class, showId);
+    }
+
+    private SeatReservationStatus reservationStatus(String bookingId) {
+        return jdbc.queryForObject("select status from seat_reservation where booking_id = ?",
+                SeatReservationStatus.class, bookingId);
+    }
+
+    private List<SeatReservationEvent> outbox(String bookingId) {
+        return jdbc.queryForList("select payload from outbox_event where topic = ? and message_key = ? order by id",
+                        String.class, SEAT_RESERVED_TOPIC, bookingId).stream()
+                .map(payload -> jsonMapper.readValue(payload, SeatReservationEvent.class))
+                .toList();
+    }
+
+    private List<String> lockedSeats(Supplier<List<SeatInventory>> query) {
+        return transaction.execute(status -> query.get().stream().map(SeatInventory::getSeatNumber).toList());
+    }
+
+    private int demoSeats() {
+        return jdbc.queryForObject("select count(*) from seat_inventory "
+                + "where show_id in ('SHOW_101', 'SHOW_202', 'SHOW_303')", Integer.class);
+    }
+
+    private boolean someoneIsWaitingForALock() {
+        return jdbc.queryForObject("select exists (select 1 from pg_locks where not granted)", Boolean.class);
+    }
+
+    // ---- Data ----
+
+    private static String newBookingId() {
+        return UUID.randomUUID().toString();
+    }
+
+    private BookingCreatedEvent booking(String bookingId, String... seats) {
+        return new BookingCreatedEvent(bookingId, "user", showId, List.of(seats), AMOUNT,
+                Instant.now().plusSeconds(600));
+    }
+
+    private BookingPaymentEvent payment(boolean paid) {
+        return new BookingPaymentEvent(bookingId, paid, AMOUNT);
+    }
+
+    private SeatReservationEvent event(SeatReservationStatus status, FailureReason reason) {
+        return new SeatReservationEvent(bookingId, status, AMOUNT, reason);
+    }
+
+    /** Plays the role of the other services: keeps what this one publishes in Kafka. */
+    @TestConfiguration(proxyBeanMethods = false)
+    static class PublishedEvents {
+
+        private final List<SeatReservationEvent> events = new CopyOnWriteArrayList<>();
+        private final List<String> deadLetterKeys = new CopyOnWriteArrayList<>();
+
+        @KafkaListener(topics = SEAT_RESERVED_TOPIC, groupId = "integration-test-group")
+        void receive(SeatReservationEvent event) {
+            events.add(event);
+        }
+
+        @KafkaListener(topics = {MOVIE_BOOKING_EVENTS_TOPIC + DEAD_LETTER_SUFFIX, PAYMENT_EVENTS_TOPIC + DEAD_LETTER_SUFFIX},
+                groupId = "integration-test-group")
+        void receiveDeadLetter(ConsumerRecord<String, Object> message) {
+            deadLetterKeys.add(message.key());
+        }
+
+        List<String> deadLetterKeys() {
+            return deadLetterKeys;
+        }
+
+        List<SeatReservationEvent> of(String bookingId) {
+            return events.stream().filter(event -> event.bookingId().equals(bookingId)).toList();
+        }
+    }
+}

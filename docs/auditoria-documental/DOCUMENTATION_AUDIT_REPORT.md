@@ -5,10 +5,10 @@
 **saga-choreography**, 31 de diciembre de 2026. Se ha comprobado si otra persona podría entender, arrancar, operar y mantener el proyecto solo con su documentación.
 
 - **Veredicto: READY FOR DELIVERY.**
-- **Puntuación:** 52,6 antes de corregir (Significant Remediation Required) y **94,2 después (Very Good)**.
-- **Hallazgos:** 24, ninguno crítico. 20 corregidos, 3 pendientes y uno aceptado.
+- **Puntuación:** 52,6 antes de corregir (Significant Remediation Required) y **95,5 después (Excellent)**.
+- **Hallazgos:** 24, ninguno crítico. 21 corregidos, 2 pendientes y uno aceptado.
 - **Lo más grave, ya corregido:** una garantía falsa sobre el vencimiento de las reservas y la falta de una guía para actualizar una base con datos.
-- **Pendiente, sin bloquear:** probar la caída de PostgreSQL, decidir sobre los ADR y automatizar las comprobaciones.
+- **Pendiente, sin bloquear:** decidir sobre los ADR y automatizar las comprobaciones.
 
 La base era buena: datos, configuración, eventos y estados coincidían con el código. Los fallos venían sobre todo de que la descripción general no se actualizó al añadir la página web.
 
@@ -34,7 +34,7 @@ Los criterios de la puntuación se fijaron después de la revisión, no antes: c
 
 ### Audit Execution Governance
 
-Modalidad con subagentes: sí. Máximo autorizado: 2. Participantes distintos utilizados: 2, ambos de solo lectura y sin delegar. El responsable principal revisó arquitectura, seguridad, operación y trazabilidad, ejecutó todas las pruebas, decidió cada hallazgo e hizo todas las correcciones. En una segunda ronda, el usuario pidió corregir H-011, H-015 y H-020, que exigían tocar código y configuración.
+Modalidad con subagentes: sí. Máximo autorizado: 2. Participantes distintos utilizados: 2, ambos de solo lectura y sin delegar. El responsable principal revisó arquitectura, seguridad, operación y trazabilidad, ejecutó todas las pruebas, decidió cada hallazgo e hizo todas las correcciones. En una segunda ronda, el usuario pidió corregir H-011, H-015 y H-020, que exigían tocar código y configuración, y en una tercera, la prueba de H-021.
 
 | Momento | Decisión o cambio de autorización | Máximo vigente | Asignación, responsable y alcance | Estado o cancelación | Evidencia recibida |
 |---|---|---|---|---|---|
@@ -66,11 +66,11 @@ Modalidad con subagentes: sí. Máximo autorizado: 2. Participantes distintos ut
 | Consistencia transversal | 15 | 10 criterios. Todos cumplidos | 2 → 10 de 10 | 0 | 20,0 → **100,0** |
 | Cobertura documental | 15 | 13 criterios. Todos cumplidos | 10 → 13 de 13 | 0 | 76,9 → **100,0** |
 | Diagramas | 10 | 14 criterios. Todos cumplidos | 10 → 14 de 14 | 0 | 71,4 → **100,0** |
-| Trazabilidad y decisiones | 10 | 8 criterios. Fallan: Garantía 5 con prueba de extremo a extremo ([H-021](DOCUMENTATION_FINDINGS.md#h-021--garantía-ante-la-caída-de-la-base-de-datos)); Decisiones con alternativas, estado y fecha ([H-022](DOCUMENTATION_FINDINGS.md#h-022--requisitos-y-decisiones-sin-historial)); Requisitos con identificador ([H-022](DOCUMENTATION_FINDINGS.md#h-022--requisitos-y-decisiones-sin-historial)) | 4 → 5 de 8 | 0 | 50,0 → **62,5** |
+| Trazabilidad y decisiones | 10 | 8 criterios. Fallan: Decisiones con alternativas, estado y fecha ([H-022](DOCUMENTATION_FINDINGS.md#h-022--requisitos-y-decisiones-sin-historial)); Requisitos con identificador ([H-022](DOCUMENTATION_FINDINGS.md#h-022--requisitos-y-decisiones-sin-historial)) | 4 → 6 de 8 | 0 | 50,0 → **75,0** |
 | Calidad editorial | 5 | 6 criterios. Todos cumplidos | 4 → 6 de 6 | 0 | 66,7 → **100,0** |
 | Mantenibilidad | 5 | 5 criterios. Fallan: Un solo lugar por dato ([H-023](DOCUMENTATION_FINDINGS.md#h-023--mantenimiento-manual)); Comprobación automática de la documentación ([H-023](DOCUMENTATION_FINDINGS.md#h-023--mantenimiento-manual)) | 3 → 3 de 5 | 0 | 60,0 → **60,0** |
 
-**Global: 52,6 → 94,2** (Very Good). Se calcula con los pesos originales, como suma de cada nota por su peso entre 100. No se ha excluido ningún criterio.
+**Global: 52,6 → 95,5** (Excellent). Se calcula con los pesos originales, como suma de cada nota por su peso entre 100. No se ha excluido ningún criterio.
 
 <details>
 <summary>Exactitud técnica</summary>
@@ -179,7 +179,7 @@ Modalidad con subagentes: sí. Máximo autorizado: 2. Participantes distintos ut
 | Criterio | Antes | Después | Evidencia |
 |---|---|---|---|
 | Garantías 1, 2, 3, 4 y 6 con prueba | PASS | PASS | [R-02](DOCUMENTATION_TRACEABILITY.md) a [R-07](DOCUMENTATION_TRACEABILITY.md) |
-| Garantía 5 con prueba de extremo a extremo | FAIL | FAIL | [H-021](DOCUMENTATION_FINDINGS.md#h-021--garantía-ante-la-caída-de-la-base-de-datos) |
+| Garantía 5 con prueba de extremo a extremo | FAIL | PASS | [H-021](DOCUMENTATION_FINDINGS.md#h-021--garantía-ante-la-caída-de-la-base-de-datos), V-13 |
 | Decisiones con ventajas y costes | PASS | PASS | README 2.5 |
 | Decisiones que coinciden con el código | FAIL | PASS | [H-005](DOCUMENTATION_FINDINGS.md#h-005--la-página-web-no-aparecía-en-la-descripción-de-la-arquitectura) |
 | Decisiones con alternativas, estado y fecha | FAIL | FAIL | [H-022](DOCUMENTATION_FINDINGS.md#h-022--requisitos-y-decisiones-sin-historial) |
@@ -223,7 +223,7 @@ Modalidad con subagentes: sí. Máximo autorizado: 2. Participantes distintos ut
 | CRITICAL | 0 | 0 | 0 | 0 |
 | HIGH | 2 | 2 | 0 | 0 |
 | MEDIUM | 9 | 9 | 0 | 0 |
-| LOW | 10 | 9 | 1 | 0 |
+| LOW | 10 | 10 | 0 | 0 |
 | INFO | 3 | 0 | 2 | 1 |
 
 Detalle en el [registro de hallazgos](DOCUMENTATION_FINDINGS.md).
@@ -264,7 +264,7 @@ De los diagramas sin cambios, la versión inglesa se dibujó, pero su inspecció
 
 ## 11. Trazabilidad de requisitos
 
-No hay requisitos escritos. La [matriz](DOCUMENTATION_TRACEABILITY.md) usa diez deducidos y dos funciones sin requisito. Todos tienen implementación, prueba y documentación. Quedan un vínculo parcial ([H-021](DOCUMENTATION_FINDINGS.md#h-021--garantía-ante-la-caída-de-la-base-de-datos)) y una decisión ([H-022](DOCUMENTATION_FINDINGS.md#h-022--requisitos-y-decisiones-sin-historial)).
+No hay requisitos escritos. La [matriz](DOCUMENTATION_TRACEABILITY.md) usa diez deducidos y dos funciones sin requisito. Todos tienen implementación, prueba y documentación. Queda una decisión ([H-022](DOCUMENTATION_FINDINGS.md#h-022--requisitos-y-decisiones-sin-historial)).
 
 ## 12. Evaluación de ADR
 
@@ -299,11 +299,11 @@ No hay ADR. La sección 2.5 del README recoge diez decisiones vigentes, con lo q
 
 ## 14. Brechas documentales
 
-Siete, cuatro de ellas cubiertas, incluidas las dos obligatorias. Ver el [análisis de brechas](DOCUMENTATION_GAP_ANALYSIS.md).
+Siete, cinco de ellas cubiertas, incluidas las dos obligatorias. Ver el [análisis de brechas](DOCUMENTATION_GAP_ANALYSIS.md).
 
 ## 15. Correcciones aplicadas
 
-Dieciocho cambios, en la [bitácora](DOCUMENTATION_CHANGELOG.md): quince de documentación y tres en código y configuración que no alteran el comportamiento.
+Diecinueve cambios, en la [bitácora](DOCUMENTATION_CHANGELOG.md): quince de documentación, tres en código y configuración que no alteran el comportamiento, y una prueba nueva.
 
 ## 16. Resultados de validación
 
@@ -319,14 +319,15 @@ Dieciocho cambios, en la [bitácora](DOCUMENTATION_CHANGELOG.md): quince de docu
 | V-08 | Secciones 3.7 y 6.4, con los comandos tomados del README | Versión `25b1d61` → `a4d0284` → `25b1d61`, con reservas e inventario | Ejecución | Copia, actualización, restauración y reenvío correctos | Dos intentos previos fallaron: uno por el guion de prueba y otro por faltar `IF EXISTS`, ya añadido. Pagos no participó |
 | V-09 | Enlaces, anclas, columnas de las tablas e igualdad entre idiomas | Rama de la auditoría | Script local | Sin errores: mismas líneas, estructura y comandos | Las direcciones externas se comprobaron antes: la única pública responde 200 |
 | V-10 | 26 diagramas Mermaid y 2 dibujos | Mermaid 11 en Chrome sin ventana | Ejecución y vista | Todos se dibujan. Vistos en español los 13, y los corregidos en los dos idiomas | Tema oscuro y GitHub no repetidos tras los cambios |
-| V-11 | `mvn verify` | Rama de la auditoría, tras la segunda ronda | Ejecución | 266 pruebas sin fallos en los cinco módulos | Ninguno |
+| V-11 | `mvn verify` | Tras la tercera ronda | Ejecución | 267 pruebas sin fallos en los cinco módulos | Ninguno |
 | V-12 | `GET /v3/api-docs`: respuestas, esquema de error y campos obligatorios | Servicio arrancado por la prueba de integración | Ejecución | Declara 400, 401, 404 y 500, y `amount` como obligatorio | No declara 405 ni 415. Están en el README |
+| V-13 | Parar PostgreSQL con eventos en camino y volver a arrancarlo | `payment-service` con contenedores propios | Ejecución | Tras más de cuatro intentos, cobra y reembolsa en orden, sin nada en `-dlt`. Sin los reintentos ilimitados, la prueba falla | Probado en un servicio: la política es común a los tres |
 
 ## 17. Limitaciones conocidas
 
 1. **Independencia.** El responsable de la auditoría escribió antes gran parte de esta documentación. Los dos revisores la leyeron sin conocer sus sospechas, pero son del mismo tipo de sistema.
 2. **Linux.** Se probó solo el arranque de Kafka, en WSL.
-3. **Sin ejecutar:** IntelliJ IDEA, carga, caída de PostgreSQL con servicios en marcha y borrado de topics en Windows.
+3. **Sin ejecutar:** IntelliJ IDEA, carga y borrado de topics en Windows.
 
 Ninguna impide el veredicto para el uso previsto.
 
@@ -339,8 +340,7 @@ Ninguna impide el veredicto para el uso previsto.
 
 ## 19. Acciones recomendadas
 
-1. Probar la caída de PostgreSQL.
-2. Automatizar las comprobaciones y decidir sobre los ADR.
+1. Automatizar las comprobaciones y decidir sobre los ADR.
 
 Detalle en el [plan](DOCUMENTATION_REMEDIATION_PLAN.md).
 
@@ -352,6 +352,6 @@ Los criterios esenciales están demostrados: la instalación se reproduce (V-01)
 
 Antes de fusionar, el veredicto era READY WITH CONDITIONS. Su última condición, llevar las correcciones a `main`, se cierra con el commit que incluye este informe.
 
-Los hallazgos abiertos ([H-021](DOCUMENTATION_FINDINGS.md#h-021--garantía-ante-la-caída-de-la-base-de-datos), [H-022](DOCUMENTATION_FINDINGS.md#h-022--requisitos-y-decisiones-sin-historial) y [H-023](DOCUMENTATION_FINDINGS.md#h-023--mantenimiento-manual)) son mejoras, no condiciones.
+Los hallazgos abiertos ([H-022](DOCUMENTATION_FINDINGS.md#h-022--requisitos-y-decisiones-sin-historial) y [H-023](DOCUMENTATION_FINDINGS.md#h-023--mantenimiento-manual)) son mejoras, no condiciones.
 
 La auditoría está **completa** para el alcance acordado.

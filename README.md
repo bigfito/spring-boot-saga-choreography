@@ -1254,7 +1254,7 @@ Cada servicio las lee del entorno o del archivo `.env`. Las del entorno tienen p
 
 | # | Problema | Solución |
 |:---:|---|---|
-| 1 | 💥 El servicio se cae entre guardar en la base y publicar en Kafka | *Transactional outbox*: el evento se guarda en la misma transacción que el cambio, y un proceso lo envía después |
+| 1 | 💥 El servicio se cae entre guardar en la base y publicar en Kafka | *Transactional outbox*: el evento se guarda en la misma transacción que el cambio, y un proceso lo envía después. Si la caída llega justo tras el envío, lo envía otra vez: ver la fila 2 |
 | 2 | 👯 Kafka entrega un mensaje dos veces | Los consumidores son idempotentes: cada servicio guarda el estado por reserva e ignora los repetidos |
 | 3 | 🏁 Dos personas piden el mismo asiento a la vez | Bloqueo de filas en PostgreSQL y restricción única por función y asiento |
 | 4 | ⏰ Pagos no responde y la saga queda a medias | La reserva vence: se liberan los asientos y se reembolsa si se había cobrado. Si quien no responde es inventario, ver [8](#8--límites-conocidos) |
@@ -1345,6 +1345,8 @@ mvn verify
 ```
 
 Solo hace falta tener Docker en marcha: las pruebas de integración crean su propio PostgreSQL y Kafka con Testcontainers. Detén antes los servicios que hayas arrancado desde sus JAR.
+
+`DatabaseOutageIntegrationTest` para PostgreSQL de verdad para comprobar la garantía 5 de [6.1](#61-garantías). Por eso las pruebas de `payment-service` tardan más y su log muestra errores de conexión: son los esperados.
 
 ---
 

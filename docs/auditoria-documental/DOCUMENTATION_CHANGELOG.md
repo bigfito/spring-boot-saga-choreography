@@ -2,7 +2,7 @@
 
 `README` significa `README.md` y `README.en.md`: todos sus cambios están en los dos idiomas. Partida: `a4d0284`. Rama: `docs/documentation-audit`, fusionada en `main` el 31 de diciembre de 2026.
 
-La primera ronda (C-01 a C-15) solo tocó documentación. La segunda (C-16 a C-18), pedida por el usuario, cambió anotaciones y comentarios del código y de `.env.example`, sin alterar el comportamiento. No había cambios previos sin confirmar. Los seis informes de esta carpeta son nuevos.
+La primera ronda (C-01 a C-15) solo tocó documentación. La segunda (C-16 a C-18), pedida por el usuario, cambió anotaciones y comentarios del código y de `.env.example`, sin alterar el comportamiento. La tercera (C-19), también pedida por el usuario, añadió una prueba. No había cambios previos sin confirmar. Los seis informes de esta carpeta son nuevos.
 
 | Fecha y revisión | Archivo y ubicación | Situación inicial | Cambio y fundamento | Hallazgo | Autorización o alcance | Verificación y resultado |
 |---|---|---|---|---|---|---|
@@ -24,3 +24,4 @@ La primera ronda (C-01 a C-15) solo tocó documentación. La segunda (C-16 a C-1
 | C-16 · 2026-12-31 | `BookingController`, `BookingRequest`, `ApiError` (nueva) y su prueba | OpenAPI sin errores ni `amount` obligatorio | Anotaciones de la documentación. La API responde igual | [H-011](DOCUMENTATION_FINDINGS.md#h-011--contrato-openapi-incompleto) | Petición expresa del usuario | V-11 y V-12: correcta |
 | C-17 · 2026-12-31 | `ShowController.java`, Javadoc | «Solo con los eventos» | Nombra también las tareas programadas | [H-015](DOCUMENTATION_FINDINGS.md#h-015--el-mismo-error-en-un-comentario-del-código) | Petición expresa del usuario | Lectura: correcta |
 | C-18 · 2026-12-31 | `.env.example`, comentario | Sin aviso | Aviso sobre los símbolos | [H-020](DOCUMENTATION_FINDINGS.md#h-020--envexample-no-avisa-sobre-los-símbolos) | Petición expresa del usuario | Lectura: correcta |
+| C-19 · 2026-12-31 | `DatabaseOutageIntegrationTest` (nueva), `README` 6.1 y 7 | La garantía 5 no tenía prueba completa | Una prueba para PostgreSQL. El README avisa del posible reenvío y de los errores esperados en el log | [H-021](DOCUMENTATION_FINDINGS.md#h-021--garantía-ante-la-caída-de-la-base-de-datos) | Petición expresa del usuario | V-11 y V-13: correcta |

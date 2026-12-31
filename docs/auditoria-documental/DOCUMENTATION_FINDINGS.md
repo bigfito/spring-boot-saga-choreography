@@ -272,8 +272,8 @@ Una ficha por causa, por orden de severidad. Las líneas se refieren a la versi�
 | Evidencia reproducible y fuentes en conflicto | `KafkaErrorHandlingConfigTest`. No hay prueba que pare PostgreSQL. |
 | Impacto y carácter bloqueante | Afirmación con evidencia parcial. |
 | Recomendación y criterio de cierre | Añadir una prueba de integración, o declararlo como no probado. |
-| Estado y confianza justificada | **OPEN** · Alta sobre la ausencia de la prueba |
-| Requisito, brecha, acción y cambio asociados | Requisito [R-07](DOCUMENTATION_TRACEABILITY.md) · Brecha [G-05](DOCUMENTATION_GAP_ANALYSIS.md) · Acción [A-04](DOCUMENTATION_REMEDIATION_PLAN.md) · Cambio ninguno |
+| Estado y confianza justificada | **FIXED** · Alta: ejecutado. Corregido en una tercera ronda, a petición del usuario |
+| Requisito, brecha, acción y cambio asociados | Requisito [R-07](DOCUMENTATION_TRACEABILITY.md) · Brecha [G-05](DOCUMENTATION_GAP_ANALYSIS.md) · Acción [A-04](DOCUMENTATION_REMEDIATION_PLAN.md) · Cambio [C-19](DOCUMENTATION_CHANGELOG.md) |
 
 ## H-022 · Requisitos y decisiones sin historial
 

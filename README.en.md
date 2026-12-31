@@ -1254,7 +1254,7 @@ Each service reads them from the environment or from the `.env` file. The enviro
 
 | # | Problem | Solution |
 |:---:|---|---|
-| 1 | 💥 The service crashes between saving to the database and publishing to Kafka | Transactional outbox: the event is saved in the same transaction as the change, and a process sends it later |
+| 1 | 💥 The service crashes between saving to the database and publishing to Kafka | Transactional outbox: the event is saved in the same transaction as the change, and a process sends it later. If the crash comes right after sending it, it is sent again: see row 2 |
 | 2 | 👯 Kafka delivers a message twice | Consumers are idempotent: each service keeps the state of every booking and ignores duplicates |
 | 3 | 🏁 Two people ask for the same seat at the same time | Row locks in PostgreSQL and a unique constraint per show and seat |
 | 4 | ⏰ Payments does not respond and the saga is left halfway | The booking expires: the seats are released and any charge is refunded. If inventory is the one that does not respond, see [8](#8--known-limitations) |
@@ -1345,6 +1345,8 @@ mvn verify
 ```
 
 All you need is Docker running: the integration tests create their own PostgreSQL and Kafka with Testcontainers. Stop the services you started from their JARs first.
+
+`DatabaseOutageIntegrationTest` really stops PostgreSQL to check guarantee 5 of [6.1](#61-guarantees). That is why the tests of `payment-service` take longer and their log shows connection errors: they are expected.
 
 ---
 

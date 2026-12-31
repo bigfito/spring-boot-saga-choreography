@@ -240,19 +240,19 @@ sequenceDiagram
    1. Inventory:
 
       ```bash
-      java -jar services/seat-inventory-service/target/seat-inventory-service-0.0.1-SNAPSHOT.jar
+      java -jar services/seat-inventory/target/seat-inventory-service-0.0.1-SNAPSHOT.jar
       ```
 
    2. Payments:
 
       ```bash
-      java -jar services/payment-service/target/payment-service-0.0.1-SNAPSHOT.jar
+      java -jar services/payment/target/payment-service-0.0.1-SNAPSHOT.jar
       ```
 
    3. Bookings:
 
       ```bash
-      java -jar services/booking-service/target/booking-service-0.0.1-SNAPSHOT.jar
+      java -jar services/booking/target/booking-service-0.0.1-SNAPSHOT.jar
       ```
 
 Flyway creates the schemas and tables on the first start, and loads demo seats.

@@ -17,9 +17,9 @@
 
 	<modules>
 		<module>shared/movie-booking-commons</module>
-		<module>services/booking-service</module>
-		<module>services/seat-inventory-service</module>
-		<module>services/payment-service</module>
+		<module>services/booking</module>
+		<module>services/seat-inventory</module>
+		<module>services/payment</module>
 	</modules>
 
 	<properties>

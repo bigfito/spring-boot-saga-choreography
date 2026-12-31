@@ -1,0 +1,231 @@
+/* Tres tintas sobre papel. El azul de los textos es el que sale al superponer cian y magenta. */
+:root {
+  --cian: #00a0dc;
+  --magenta: #e4186e;
+  --amarillo: #ffd000;
+  --sobreimpresion: #0b1457;
+  --papel: #fff;
+  --mesa: #e9eef7;
+
+  --titulares: "Sofia Sans Extra Condensed", "Arial Narrow", sans-serif;
+  --estrecha: "Sofia Sans Condensed", "Arial Narrow", sans-serif;
+  --texto: "Sofia Sans", "Segoe UI", sans-serif;
+}
+
+* { box-sizing: border-box; margin: 0; }
+html { background: var(--papel); }
+body { font: 400 18px/1.45 var(--texto); color: var(--sobreimpresion); }
+h1, h2, h3 { font-family: var(--titulares); font-weight: 900; line-height: .95; text-wrap: balance; }
+h1 { font-size: clamp(2.9rem, 6vw, 5.6rem); letter-spacing: -.01em; }
+ul, ol { list-style: none; padding: 0; }
+a { color: inherit; text-underline-offset: .2em; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+:focus-visible { outline: 4px solid var(--magenta); outline-offset: 4px; }
+main:focus { outline: none; }
+main, .cabecera { max-width: 1440px; margin: 0 auto; padding-inline: clamp(16px, 3.4vw, 48px); }
+
+.c { --tinta: var(--cian); }
+.m { --tinta: var(--magenta); }
+.y { --tinta: var(--amarillo); }
+
+.cabecera { display: flex; align-items: center; gap: 28px; padding-block: 18px; font-size: 16px; }
+.marca { font: 900 30px/1 var(--titulares); text-decoration: none; margin-right: auto; }
+.aviso { background: var(--mesa); padding: 4px 12px; }
+
+.boton { display: inline-block; background: var(--sobreimpresion); color: var(--papel); font: 700 18px/1.2 var(--texto); padding: 14px 22px; text-decoration: none; }
+.boton:hover { background: #1b2a9c; }
+.boton:disabled { background: var(--mesa); color: var(--sobreimpresion); }
+.boton.grande { width: 100%; font-size: 21px; padding: 18px; }
+
+/* ---------- Cartel en tres tintas ---------- */
+.cartel { display: block; width: 100%; isolation: isolate; overflow: visible; background: var(--papel); }
+.tinta { mix-blend-mode: multiply; fill: currentColor; transition: opacity .7s, transform .5s cubic-bezier(.2, .8, .2, 1); }
+.tinta.c { color: var(--cian); }
+.tinta.m { color: var(--magenta); }
+.tinta.y { color: var(--amarillo); }
+.tinta.nada { opacity: 0; }
+
+/* ---------- Cartelera ---------- */
+.entradilla { display: grid; grid-template-columns: 7fr 4fr; gap: 24px 64px; align-items: end; padding-block: 20px 52px; }
+.entradilla p { font-size: 20px; max-width: 42ch; }
+.funciones { display: grid; grid-template-columns: repeat(3, 1fr); gap: 48px; }
+.funciones a { display: block; text-decoration: none; }
+/* Fuera de registro mientras nadie los toca; al señalarlos, las tres tintas encajan. */
+.funciones .tinta.c { transform: translate(-9px, 7px); }
+.funciones .tinta.m { transform: translate(9px, -6px); }
+.funciones a:is(:hover, :focus-visible) .tinta { transform: none; }
+.funciones h2 { font-size: 44px; margin-top: 26px; }
+.funciones p { margin: 4px 0 16px; }
+
+.reparto { margin: 96px 0; display: grid; grid-template-columns: 1fr 3fr; gap: 24px 48px; }
+.reparto > h2 { font-size: 44px; }
+.reparto ul { display: grid; grid-template-columns: repeat(3, 1fr); }
+.reparto li { border-top: 28px solid var(--tinta); padding: 18px 24px 0 0; }
+.reparto h3 { font-size: 32px; margin-bottom: 6px; }
+.reparto small { display: block; margin-top: 10px; font: 400 16px var(--estrecha); }
+.moraleja { grid-column: 2; font-size: 22px; max-width: 58ch; }
+
+/* ---------- Entrada ---------- */
+.entrada { background: var(--papel); border: 2px solid var(--sobreimpresion); }
+.impresion { padding: 14px 14px 0; }
+.talon { position: relative; margin-top: 14px; padding: 16px 16px 18px; border-top: 3px dotted var(--sobreimpresion); }
+.talon::before, .talon::after { content: ""; position: absolute; top: -13px; width: 13px; height: 24px; background: var(--fondo, var(--papel)); border: 2px solid var(--sobreimpresion); }
+.talon::before { left: -2px; border-left: 0; border-radius: 0 13px 13px 0; }
+.talon::after { right: -2px; border-right: 0; border-radius: 13px 0 0 13px; }
+.talon h2 { font-size: 32px; }
+.talon dl { display: flex; gap: 22px; margin-top: 10px; }
+.talon dt { font: 400 15px var(--estrecha); }
+.talon dd { font: 700 20px/1.15 var(--estrecha); }
+.sello { display: inline-block; margin-top: 14px; padding: 3px 12px; border: 3px solid; font: 900 26px/1.1 var(--titulares); }
+.sello.bien { background: var(--sobreimpresion); border-color: var(--sobreimpresion); color: var(--papel); }
+
+/* ---------- Butacas ---------- */
+.butacas { display: grid; grid-template-columns: 1fr 340px; gap: 48px 72px; padding-block: 8px 64px; align-items: start; }
+.volver { display: inline-block; margin-bottom: 14px; }
+.telon { margin: 34px 0 30px; height: 46px; background: var(--mesa); clip-path: polygon(0 0, 100% 0, 94% 100%, 6% 100%); display: grid; place-items: center; font: 400 17px var(--estrecha); }
+.fila { display: grid; grid-template-columns: repeat(5, 1fr); gap: 20px; max-width: 860px; margin-inline: auto; }
+.butaca { padding: 6px; text-align: center; font-family: var(--estrecha); }
+.butaca svg { display: block; width: 100%; }
+.butaca path { fill: var(--papel); stroke: var(--sobreimpresion); stroke-width: 4; stroke-linejoin: round; transition: fill .15s; }
+.butaca b { display: block; font: 900 32px/1 var(--titulares); margin-top: 6px; }
+.butaca:hover:enabled path { fill: #fbd3e2; }
+.butaca[aria-pressed="true"] path { fill: var(--magenta); }
+.butaca[aria-pressed="true"]:hover path { fill: var(--magenta); }
+.butaca.apartada:not([aria-pressed="true"]) path { fill: var(--mesa); stroke-dasharray: 9 7; }
+.butaca.vendida:not([aria-pressed="true"]) path { fill: var(--sobreimpresion); }
+.finales { border: 0; padding: 0; margin-top: 44px; }
+.finales legend { font: 900 32px/1 var(--titulares); padding: 0; margin-bottom: 14px; }
+.finales button { padding: 11px 18px; border: 2px solid var(--sobreimpresion); margin: 0 6px 8px 0; font-weight: 600; }
+.finales button:hover { background: var(--mesa); }
+.finales button[aria-pressed="true"] { background: var(--sobreimpresion); color: var(--papel); }
+.finales p { margin-top: 6px; }
+.pedido { display: grid; gap: 18px; }
+.pedido .cartel { background: repeating-linear-gradient(0deg, var(--mesa) 0 2px, transparent 2px 100%); aspect-ratio: 400/300; border: 2px dashed #a9b4d6; }
+
+/* ---------- Saga ---------- */
+.saga { display: grid; grid-template-columns: 1fr 300px; gap: 26px 48px; align-items: start; padding-block: 4px 48px; }
+.relato { grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(300px, 46ch); gap: 8px 48px; align-items: end; justify-content: space-between; min-height: 92px; }
+.relato p { font-size: 20px; }
+.escalera { display: none; }
+
+.mesa {
+  --alto: 124px; --aire: 78px; --rotulo: 138px;
+  --ancho: calc((100% - var(--rotulo)) / var(--pasos));
+  position: relative; height: calc(3 * var(--alto) + 2 * var(--aire));
+}
+.tira {
+  position: absolute; inset-inline: 0; top: calc(var(--fila) * (var(--alto) + var(--aire))); height: var(--alto);
+  background:
+    repeating-linear-gradient(90deg, transparent 0 9px, var(--papel) 9px 21px, transparent 21px 30px) 0 6px / 100% 9px no-repeat,
+    repeating-linear-gradient(90deg, transparent 0 9px, var(--papel) 9px 21px, transparent 21px 30px) 0 calc(100% - 6px) / 100% 9px no-repeat,
+    var(--tinta);
+}
+.tira p { position: absolute; left: 12px; top: 50%; translate: 0 -50%; width: 122px; }
+.tira b { display: block; font: 900 30px/1 var(--titulares); }
+.tira small { font: 600 14px/1.1 var(--estrecha); }
+.tira.m p { color: var(--papel); }
+
+.fotograma {
+  position: absolute; left: calc(var(--rotulo) + var(--col) * var(--ancho) + 5px); width: calc(var(--ancho) - 10px);
+  height: calc(var(--alto) - 42px); background: var(--papel); padding: 9px 11px; display: flex; flex-direction: column; justify-content: space-between;
+}
+.fotograma.c { top: 21px; }
+.fotograma.m { top: calc(21px + var(--alto) + var(--aire)); }
+.fotograma.y { top: calc(21px + 2 * (var(--alto) + var(--aire))); }
+.fotograma b { font: 700 19px/1.05 var(--estrecha); }
+.fotograma span { font: 600 15px/1 var(--estrecha); }
+.fotograma.deshace b, .fotograma.deshace span { align-self: flex-start; background: var(--papel); box-shadow: 0 0 0 4px var(--papel); }
+.fotograma.actual { outline: 5px solid var(--sobreimpresion); }
+/* Deshacer: la tinta se retira y queda la trama. */
+.fotograma.deshace { background: radial-gradient(circle, color-mix(in srgb, var(--tinta) 38%, white) 2px, transparent 2.4px) 0 0 / 8px 8px, var(--papel); }
+
+.salto {
+  position: absolute; left: calc(var(--rotulo) + (var(--col) + .59) * var(--ancho)); width: calc(var(--ancho) * .82); height: var(--aire);
+  top: calc(var(--alto) + var(--hueco) * (var(--alto) + var(--aire))); text-align: center; font-family: var(--estrecha); line-height: 1.1;
+  display: flex; flex-direction: column; justify-content: center; gap: 8px;
+}
+.salto b { font-size: 16px; } .salto span { font-size: 14px; }
+.saga:not(.con-detalles) .salto span { visibility: hidden; }
+/* El aviso sale de una tira y entra en la siguiente. */
+.salto::before { content: ""; position: absolute; left: 0; right: 8px; top: 0; bottom: calc(50% - 1.5px); border: solid var(--sobreimpresion); border-width: 0 0 3px 3px; }
+.salto::after { content: ""; position: absolute; right: 1px; width: 16px; top: calc(50% - 1.5px); bottom: 0; background: linear-gradient(var(--sobreimpresion) 0 0) 50% 0 / 3px 100% no-repeat, var(--sobreimpresion); clip-path: polygon(6.5px 0, 9.5px 0, 9.5px calc(100% - 13px), 100% calc(100% - 13px), 50% 100%, 0 calc(100% - 13px), 6.5px calc(100% - 13px)); }
+.salto.sube::before { top: calc(50% - 1.5px); bottom: 0; border-width: 3px 0 0 3px; }
+.salto.sube::after { top: 0; bottom: calc(50% - 1.5px); scale: 1 -1; }
+.salto.espera::before { border-style: dashed; }
+
+.mandos { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 26px; }
+.mandos button { padding: 10px 18px; border: 2px solid var(--sobreimpresion); font-weight: 600; font-size: 17px; line-height: 1.2; }
+.mandos button:hover:enabled:not(.boton) { background: var(--mesa); }
+.mandos button:disabled { border-color: #a9b4d6; color: #5a659b; }
+.mandos label { margin-left: 14px; display: flex; gap: 8px; align-items: center; }
+.mandos input { width: 20px; height: 20px; accent-color: var(--sobreimpresion); }
+.mandos p { margin-left: auto; }
+
+.mensaje { display: none; margin-top: 22px; background: var(--mesa); padding: 16px 20px; min-height: 128px; }
+.con-detalles .mensaje { display: block; }
+.mensaje h2 { font-size: 27px; }
+.mensaje > p { font: 400 17px var(--estrecha); }
+.mensaje dl { display: flex; flex-wrap: wrap; gap: 4px 30px; margin-top: 10px; font-family: var(--estrecha); }
+.mensaje dt { font-size: 15px; } .mensaje dd { font-weight: 700; font-size: 18px; line-height: 1.15; }
+
+/* ---------- Resultado ---------- */
+.resultado { display: grid; grid-template-columns: 470px 1fr; gap: 48px 80px; align-items: center; padding-block: 20px 72px; }
+.resultado .impresion { padding: 20px 20px 0; }
+.resultado .talon { padding: 20px 22px 24px; }
+.resultado .talon h2 { font-size: 46px; }
+.resultado .talon dd { font-size: 26px; }
+.resultado .sello { position: absolute; right: 20px; bottom: 22px; font-size: 34px; margin: 0; }
+.desenlace > p { font-size: 21px; margin-top: 18px; max-width: 54ch; }
+.desenlace h2 { font-size: 32px; margin: 36px 0 12px; }
+.desenlace li { display: grid; grid-template-columns: 130px 1fr auto; gap: 16px; align-items: baseline; padding: 12px 0 12px 18px; border-left: 16px solid var(--tinta); margin-bottom: 6px; }
+.desenlace li b { font: 900 26px/1 var(--titulares); }
+.desenlace small { font: 600 16px var(--estrecha); }
+.acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 26px; }
+
+/* ---------- Pantallas estrechas ---------- */
+@media (max-width: 1080px) {
+  .saga, .butacas, .resultado { grid-template-columns: 1fr; }
+  .mesa { display: none; }
+  .relato { grid-template-columns: 1fr; }
+  .escalera { display: block; }
+  .escalera li > div { width: 66%; background: var(--papel); border: solid var(--tinta); border-width: 0 0 0 14px; outline: 2px solid var(--sobreimpresion); padding: 9px 12px; }
+  .escalera li.m > div, .escalera li.m > p { margin-left: 17%; }
+  .escalera li.y > div, .escalera li.y > p { margin-left: 34%; }
+  .escalera li.actual > div { outline-width: 5px; }
+  .escalera li.deshace > div { background: radial-gradient(circle, color-mix(in srgb, var(--tinta) 38%, white) 2px, transparent 2.4px) 0 0 / 8px 8px, var(--papel); }
+  .escalera small { display: block; font: 400 15px var(--estrecha); }
+  .escalera b { display: block; font: 700 20px/1.1 var(--estrecha); }
+  .escalera span { font: 600 15px var(--estrecha); }
+  .escalera li > p { border-left: 3px solid var(--sobreimpresion); translate: 40px 0; padding: 7px 12px; font: 600 16px var(--estrecha); }
+  .saga .entrada, .pedido .entrada { max-width: 340px; }
+}
+@media (max-width: 760px) {
+  .aviso { display: none; }
+  .cabecera { padding-block: 12px; }
+  .entradilla, .reparto { grid-template-columns: 1fr; padding-bottom: 28px; }
+  .funciones, .reparto ul { grid-template-columns: 1fr; }
+  .moraleja { grid-column: 1; }
+  .reparto { margin-block: 56px; }
+  .fila { gap: 4px; }
+  .butaca { padding: 2px; }
+  .butaca b { font-size: 26px; }
+  .butaca span { font-size: 15px; }
+  .finales { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .finales p { grid-column: 1 / -1; }
+  .finales button { margin: 0; padding-inline: 8px; line-height: 1.2; }
+  .resultado .sello { position: static; margin-top: 14px; }
+  .pedido .impresion { display: none; }
+  .pedido .entrada, .saga .entrada { max-width: none; }
+  /* La entrada va arriba, apaisada, para ver las tintas mientras avanza la saga. */
+  .saga .entrada { order: -1; display: grid; grid-template-columns: 116px 1fr; }
+  .saga .impresion { padding: 8px 0 8px 8px; }
+  .saga .talon { margin: 0; border-top: 0; border-left: 3px dotted var(--sobreimpresion); margin-left: 8px; padding: 10px 14px; }
+  .saga .talon::before, .saga .talon::after { display: none; }
+  .saga .talon h2 { font-size: 26px; } .saga .talon dl { gap: 16px; margin-top: 4px; } .saga .talon dd { font-size: 17px; }
+  .saga .sello { font-size: 20px; margin-top: 6px; }
+  .mandos label, .mandos p { margin-left: 0; }
+  .desenlace li { grid-template-columns: 100px 1fr; }
+  .desenlace small { grid-column: 2; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

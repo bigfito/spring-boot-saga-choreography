@@ -6,7 +6,7 @@ import java.util.List;
 
 /**
  * API of booking-service. Its methods throw
- * {@link com.bigfito.showcase.application.BookingUnavailableException} if it does not answer.
+ * {@link com.bigfito.showcase.application.ServiceUnavailableException} if it does not answer.
  */
 public interface BookingGateway {
 

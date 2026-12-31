@@ -20,3 +20,9 @@ app:
   schema: inventory
   reservation:
     expiry-check-interval: 5s
+  demo-seats:
+    # Shows of db/demo: their sold seats go on sale again. Set DEMO_SHOW_IDS to nothing to turn it off.
+    # The sold seats of any other show are never touched.
+    show-ids: ${DEMO_SHOW_IDS:SHOW_101,SHOW_202,SHOW_303}
+    sold-for: 2m
+    check-interval: 10s

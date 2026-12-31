@@ -58,6 +58,8 @@ app:
     # Only to explain the endings: the limit is applied by payment-service.
     payment-limit: 2000
     outcome-check-interval: 500ms
+  inventory-api:
+    url: ${INVENTORY_API_URL:http://localhost:9292}
   booking-api:
     url: ${BOOKING_API_URL:http://localhost:9191}
     username: ${BOOKING_API_USERNAME:booking-client}

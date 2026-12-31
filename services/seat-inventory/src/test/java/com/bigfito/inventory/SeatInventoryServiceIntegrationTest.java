@@ -6,6 +6,7 @@ import com.bigfito.events.FailureReason;
 import com.bigfito.events.SeatReservationEvent;
 import com.bigfito.events.SeatReservationStatus;
 import com.bigfito.inventory.adapter.out.persistence.SpringDataSeatRepository;
+import com.bigfito.inventory.application.DemoSeatService;
 import com.bigfito.inventory.application.ReserveSeatsCommand;
 import com.bigfito.inventory.application.SeatInventoryService;
 import com.bigfito.inventory.domain.Seat;
@@ -69,7 +70,8 @@ import static org.awaitility.Awaitility.await;
  * they are sent, and nothing expires in the middle of a test.
  */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT,
-        properties = {"app.outbox.poll-interval=1h", "app.reservation.expiry-check-interval=1h"})
+        properties = {"app.outbox.poll-interval=1h", "app.reservation.expiry-check-interval=1h",
+                "app.demo-seats.check-interval=1h"})
 @Import({TestcontainersConfiguration.class, SeatInventoryServiceIntegrationTest.PublishedEvents.class})
 class SeatInventoryServiceIntegrationTest {
 
@@ -78,6 +80,8 @@ class SeatInventoryServiceIntegrationTest {
 
     @Autowired
     private SeatInventoryService service;
+    @Autowired
+    private DemoSeatService demoSeatService;
     @Autowired
     private SpringDataSeatRepository seatRepository;
     @Autowired
@@ -312,6 +316,62 @@ class SeatInventoryServiceIntegrationTest {
     }
 
     @Test
+    @DisplayName("A sold seat is on sale again after a while: its booking stays confirmed and nothing is announced")
+    void soldSeatsAreReplenished() {
+        createSeats("A1", "A2");
+        service.holdSeats(booking(bookingId, "A1"));
+        service.completeReservation(bookingId, true);
+
+        assertThat(demoSeatService.replenish(List.of(showId), Instant.now().minusSeconds(60))).isZero();
+        assertThat(seatStatuses()).containsExactly("A1:RESERVED", "A2:AVAILABLE");
+
+        assertThat(demoSeatService.replenish(List.of(showId), Instant.now().plusSeconds(1))).isEqualTo(1);
+        assertThat(seatStatuses()).containsExactly("A1:AVAILABLE", "A2:AVAILABLE");
+        assertThat(reservationStatus(bookingId)).isEqualTo(CONFIRMED);
+        assertThat(outbox(bookingId)).containsExactly(event(LOCKED, null), event(CONFIRMED, null));
+
+        String nextBooking = newBookingId();
+        service.holdSeats(booking(nextBooking, "A1"));
+        assertThat(reservationStatus(nextBooking)).isEqualTo(LOCKED);
+    }
+
+    @Test
+    @DisplayName("Only sold seats of the given shows are replenished")
+    void otherSeatsAreNotReplenished() {
+        createSeats("A1", "A2", "A3");
+        service.holdSeats(booking(bookingId, "A1"));
+        service.completeReservation(bookingId, true);
+        service.holdSeats(booking(newBookingId(), "A2"));
+        // Like the demo data: sold, but not by a booking.
+        jdbc.update("update seat_inventory set status = 'RESERVED', current_booking_id = 'DEMO' "
+                + "where show_id = ? and seat_number = 'A3'", showId);
+        Instant later = Instant.now().plusSeconds(60);
+
+        assertThat(demoSeatService.replenish(List.of("another show"), later)).isZero();
+        assertThat(demoSeatService.replenish(List.of(), later)).isZero();
+        assertThat(seatStatuses()).containsExactly("A1:RESERVED", "A2:LOCKED", "A3:RESERVED");
+
+        assertThat(demoSeatService.replenish(List.of(showId), later)).isEqualTo(1);
+        assertThat(seatStatuses()).containsExactly("A1:AVAILABLE", "A2:LOCKED", "A3:RESERVED");
+    }
+
+    @Test
+    @DisplayName("The seats can be read over HTTP while a booking has them locked")
+    void seatsCanBeReadWhileTheyAreLocked() {
+        createSeats("A2", "A1");
+
+        String seats = transaction.execute(status -> {
+            service.holdSeats(booking(bookingId, "A1"));
+            return get("/seat-inventory-service/shows/" + showId + "/seats");
+        });
+
+        // Not committed yet, so it still shows the previous status.
+        assertThat(jsonMapper.readTree(seats).get("seats").valueStream()
+                .map(seat -> seat.get("seatNumber").asString() + ":" + seat.get("status").asString()))
+                .containsExactly("A2:AVAILABLE", "A1:AVAILABLE");
+    }
+
+    @Test
     @DisplayName("The demo seats are loaded, and loading them again neither duplicates nor resets them")
     void demoSeatsAreLoadedOnce() {
         assertThat(demoSeats()).isEqualTo(15);
@@ -338,13 +398,14 @@ class SeatInventoryServiceIntegrationTest {
     @Test
     @DisplayName("The health endpoint is UP")
     void healthIsUp() {
-        String health = RestClient.create("http://localhost:" + port).get().uri("/actuator/health")
-                .retrieve().body(String.class);
-
-        assertThat(jsonMapper.readTree(health).get("status").asString()).isEqualTo("UP");
+        assertThat(jsonMapper.readTree(get("/actuator/health")).get("status").asString()).isEqualTo("UP");
     }
 
     // ---- Actions ----
+
+    private String get(String path) {
+        return RestClient.create("http://localhost:" + port).get().uri(path).retrieve().body(String.class);
+    }
 
     private List<SeatReservationStatus> bookTogether(int bookings, IntFunction<List<String>> seats)
             throws Exception {

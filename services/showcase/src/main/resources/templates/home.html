@@ -13,7 +13,8 @@
             <a th:href="@{/shows/{id}(id=${show.id()})}">
                 <svg th:replace="~{fragments :: poster(${show.id()}, ${inks})}"></svg>
                 <h2 th:text="${show.title()}">Marea alta</h2>
-                <p th:text="#{home.screen(${show.screen()})}">Sala 2</p>
+                <p th:with="free=${freeSeats.get(show.id())}"
+                   th:text="${free} == null ? #{home.screen(${show.screen()})} : #{home.screen.free(${show.screen()},${free})}">Sala 2, 3 butacas libres</p>
                 <span class="button" th:text="#{home.choose}">Elegir butacas</span>
             </a>
         </li>

@@ -93,7 +93,7 @@ Estos colores no coinciden con los de los diagramas del README principal (azul, 
 
 ## 5. Qué falta en el backend
 
-> **Estado:** los puntos 1, 3 y 4 ya están resueltos en [services/showcase](../services/showcase), que lleva este diseño a plantillas de Thymeleaf. Faltan el 2 y el 5. Las dos decisiones se tomaron como se proponía. El texto siguiente es la propuesta original.
+> **Estado:** los cinco puntos están resueltos. [services/showcase](../services/showcase) lleva este diseño a plantillas de Thymeleaf y [services/seat-inventory](../services/seat-inventory) permite consultar las butacas y repone las de demostración. Las dos decisiones se tomaron como se proponía. El texto siguiente es la propuesta original.
 
 Hoy la API solo permite crear una reserva y consultar si está `PENDING`, `CONFIRMED` o `FAILED`. Para que las pantallas funcionen con datos reales hace falta:
 

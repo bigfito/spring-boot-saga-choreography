@@ -1,7 +1,7 @@
 package com.bigfito.showcase.adapter.out.booking;
 
 import com.bigfito.showcase.application.BookingOutcome;
-import com.bigfito.showcase.application.BookingUnavailableException;
+import com.bigfito.showcase.application.ServiceUnavailableException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -66,7 +66,7 @@ class HttpBookingGatewayTest {
         server.expect(requestTo("http://booking/booking-service/bookings/b-1"))
                 .andRespond(withStatus(HttpStatus.UNAUTHORIZED));
 
-        assertThatThrownBy(() -> gateway.outcomeOf("b-1")).isInstanceOf(BookingUnavailableException.class);
+        assertThatThrownBy(() -> gateway.outcomeOf("b-1")).isInstanceOf(ServiceUnavailableException.class);
     }
 
     @Test

@@ -3,12 +3,12 @@ package com.bigfito.showcase.application;
 import com.bigfito.showcase.application.port.BookingGateway;
 import com.bigfito.showcase.application.port.OutageSimulator;
 import com.bigfito.showcase.application.port.SagaRepository;
+import com.bigfito.showcase.application.port.SeatInventory;
 import com.bigfito.showcase.application.port.ShowRepository;
 import com.bigfito.showcase.domain.Saga;
 import com.bigfito.showcase.domain.SagaEntry;
 import com.bigfito.showcase.domain.SagaMessage;
 import com.bigfito.showcase.domain.SagaStep;
-import com.bigfito.showcase.domain.Show;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
@@ -28,6 +28,7 @@ import java.util.function.UnaryOperator;
 public class SagaService {
 
     private final ShowRepository showRepository;
+    private final SeatInventory seatInventory;
     private final SagaRepository sagaRepository;
     private final BookingGateway bookingGateway;
     private final OutageSimulator outageSimulator;
@@ -85,7 +86,7 @@ public class SagaService {
         for (Saga saga : sagaRepository.findFollowedWaitingForBooking()) {
             try {
                 close(saga.bookingId(), bookingGateway.outcomeOf(saga.bookingId()));
-            } catch (BookingUnavailableException e) {
+            } catch (ServiceUnavailableException e) {
                 log.warn("Outcome of booking {} is not available, it will be asked again: {}",
                         saga.bookingId(), e.getMessage());
                 return;
@@ -106,9 +107,11 @@ public class SagaService {
     }
 
     private long priceOf(BookSeatsCommand command) {
-        Show show = showRepository.findById(command.showId())
-                .orElseThrow(() -> new ShowNotFoundException(command.showId()));
-        if (command.seatIds().isEmpty() || !show.seats().keySet().containsAll(command.seatIds())) {
+        if (showRepository.findById(command.showId()).isEmpty()) {
+            throw new ShowNotFoundException(command.showId());
+        }
+        // Only that they exist: whether they are free is for the saga to decide.
+        if (command.seatIds().isEmpty() || !seatInventory.seatsOf(command.showId()).containsAll(command.seatIds())) {
             throw new InvalidSeatsException(command.seatIds());
         }
         return seatPrice.of(command.seatIds().size());

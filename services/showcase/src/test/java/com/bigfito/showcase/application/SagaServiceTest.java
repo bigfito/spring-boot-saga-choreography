@@ -3,10 +3,13 @@ package com.bigfito.showcase.application;
 import com.bigfito.showcase.application.port.BookingGateway;
 import com.bigfito.showcase.application.port.OutageSimulator;
 import com.bigfito.showcase.application.port.SagaRepository;
+import com.bigfito.showcase.application.port.SeatInventory;
 import com.bigfito.showcase.application.port.ShowRepository;
+import com.bigfito.showcase.domain.Participant;
 import com.bigfito.showcase.domain.Saga;
 import com.bigfito.showcase.domain.SagaEntry;
 import com.bigfito.showcase.domain.SagaStep;
+import com.bigfito.showcase.domain.SeatMap;
 import com.bigfito.showcase.domain.SeatStatus;
 import com.bigfito.showcase.domain.Show;
 import org.junit.jupiter.api.BeforeEach;
@@ -41,11 +44,13 @@ import static org.mockito.Mockito.when;
 class SagaServiceTest {
 
     private static final String BOOKING_ID = "b-1";
-    private static final Show SHOW = new Show("SHOW_101", "Film", 1,
-            Map.of("A1", SeatStatus.FREE, "A2", SeatStatus.FREE));
+    private static final Show SHOW = new Show("SHOW_101", "Film", 1);
+    private static final SeatMap SEATS = new SeatMap(Map.of("A1", SeatStatus.FREE, "A2", SeatStatus.SOLD));
 
     @Mock
     private ShowRepository showRepository;
+    @Mock
+    private SeatInventory seatInventory;
     @Mock
     private SagaRepository sagaRepository;
     @Mock
@@ -59,9 +64,10 @@ class SagaServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new SagaService(showRepository, sagaRepository, bookingGateway, outageSimulator,
+        service = new SagaService(showRepository, seatInventory, sagaRepository, bookingGateway, outageSimulator,
                 new SeatPrice(1000), eventPublisher);
         lenient().when(showRepository.findById("SHOW_101")).thenReturn(Optional.of(SHOW));
+        lenient().when(seatInventory.seatsOf("SHOW_101")).thenReturn(SEATS);
         lenient().when(sagaRepository.update(anyString(), any())).thenAnswer(call ->
                 call.<UnaryOperator<Saga>>getArgument(1).apply(Saga.unknown(call.getArgument(0))));
     }
@@ -132,7 +138,7 @@ class SagaServiceTest {
     @DisplayName("If booking-service is down, the outcome is asked again later")
     void survivesUnavailableBooking() {
         when(sagaRepository.findFollowedWaitingForBooking()).thenReturn(List.of(Saga.unknown(BOOKING_ID)));
-        when(bookingGateway.outcomeOf(BOOKING_ID)).thenThrow(new BookingUnavailableException("down", null));
+        when(bookingGateway.outcomeOf(BOOKING_ID)).thenThrow(new ServiceUnavailableException(Participant.BOOKING, "down", null));
 
         service.closeDecidedSagas();
 

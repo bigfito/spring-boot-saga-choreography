@@ -1,7 +1,7 @@
 package com.bigfito.showcase.adapter.in.web;
 
-import com.bigfito.showcase.application.BookingUnavailableException;
 import com.bigfito.showcase.application.InvalidSeatsException;
+import com.bigfito.showcase.application.ServiceUnavailableException;
 import com.bigfito.showcase.application.ShowNotFoundException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -30,10 +30,11 @@ public class ErrorPages {
         return page(HttpStatus.BAD_REQUEST);
     }
 
-    @ExceptionHandler(BookingUnavailableException.class)
-    ModelAndView bookingUnavailable(BookingUnavailableException exception) {
-        log.error("The booking could not be requested", exception);
-        return page(HttpStatus.SERVICE_UNAVAILABLE);
+    @ExceptionHandler(ServiceUnavailableException.class)
+    ModelAndView serviceUnavailable(ServiceUnavailableException exception) {
+        log.error("The page needs a service that is not available", exception);
+        return page(HttpStatus.SERVICE_UNAVAILABLE)
+                .addObject("unavailable", SagaView.css(exception.getParticipant()));
     }
 
     private static ModelAndView page(HttpStatus status) {

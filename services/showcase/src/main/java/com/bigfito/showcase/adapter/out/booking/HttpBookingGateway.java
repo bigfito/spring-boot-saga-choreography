@@ -1,8 +1,9 @@
 package com.bigfito.showcase.adapter.out.booking;
 
 import com.bigfito.showcase.application.BookingOutcome;
-import com.bigfito.showcase.application.BookingUnavailableException;
+import com.bigfito.showcase.application.ServiceUnavailableException;
 import com.bigfito.showcase.application.port.BookingGateway;
+import com.bigfito.showcase.domain.Participant;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
@@ -47,10 +48,14 @@ public class HttpBookingGateway implements BookingGateway {
     private static BookingResponse call(Supplier<BookingResponse> request) {
         try {
             return Optional.ofNullable(request.get())
-                    .orElseThrow(() -> new BookingUnavailableException("booking-service answered without a body", null));
+                    .orElseThrow(() -> unavailable("it answered without a body", null));
         } catch (RestClientException e) {
-            throw new BookingUnavailableException("booking-service failed: " + e.getMessage(), e);
+            throw unavailable(e.getMessage(), e);
         }
+    }
+
+    private static ServiceUnavailableException unavailable(String reason, Exception cause) {
+        return new ServiceUnavailableException(Participant.BOOKING, "booking-service failed: " + reason, cause);
     }
 
     private record BookingRequest(String showId, List<String> seatIds, String userId, long amount) {

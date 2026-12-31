@@ -19,8 +19,9 @@
             </li>
         </ul>
         <p class="actions">
-            <a class="button" th:href="@{/shows/{id}(id=${view.show().id()},ending=${nextEnding.name()})}"
-               th:text="#{result.other(#{${'ending.' + nextEnding.name()}})}">Probar otro final: El pago se rechaza</a>
+            <a class="button" th:with="ending=#{${'ending.' + next.ending().name()}}"
+               th:href="@{/shows/{id}(id=${next.show().id()},ending=${next.ending().name()})}"
+               th:text="${next.show() == view.show()} ? #{result.other(${ending})} : #{result.other.show(${ending},${next.show().title()})}">Probar otro final: El pago se rechaza</a>
             <a th:href="@{/bookings/{id}(id=${view.saga().bookingId()})}" th:text="#{result.replay}">Ver la repetición</a>
         </p>
     </section>

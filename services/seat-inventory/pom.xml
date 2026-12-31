@@ -11,4 +11,12 @@
 	<name>seat-inventory-service</name>
 	<description>Holds, sells and releases seats; decides the outcome of the saga</description>
 
+	<dependencies>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-webmvc-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+	</dependencies>
+
 </project>

@@ -2,14 +2,15 @@ package com.bigfito.inventory.application.port;
 
 import com.bigfito.inventory.domain.Seat;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 
 /**
- * Outbound port for loading seats to modify them.
+ * Outbound port for loading seats.
  * <p>
- * Implementations must lock the seats ordered by {@code id}. Because every transaction locks them in the same order,
- * two concurrent bookings can wait for each other without ever deadlocking.
+ * The methods for update must lock the seats ordered by {@code id}. Because every transaction locks them in the same
+ * order, two concurrent bookings can wait for each other without ever deadlocking.
  */
 public interface SeatRepository {
 
@@ -22,4 +23,15 @@ public interface SeatRepository {
      * Locks and returns every seat held by the given bookings, ordered by {@code id}.
      */
     List<Seat> findSeatsOfBookingsForUpdate(Collection<String> bookingIds);
+
+    /**
+     * Locks and returns the seats of the shows that a booking bought before {@code soldBefore}, ordered by {@code id}.
+     * The seats that the demo data loads as sold are left out, because no booking bought them.
+     */
+    List<Seat> findSoldSeatsForUpdate(Collection<String> showIds, Instant soldBefore);
+
+    /**
+     * Returns every seat of the show ordered by {@code id}, without locking them: only for reading.
+     */
+    List<Seat> findByShowIdOrderById(String showId);
 }

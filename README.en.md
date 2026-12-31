@@ -272,7 +272,7 @@ Each service organizes its code into three layers whose dependencies always poin
       java -jar services/showcase/target/showcase-service-0.0.1-SNAPSHOT.jar
       ```
 
-Flyway creates the schemas and tables on the first start, and loads demo seats.
+Flyway creates the schemas and tables on the first start, and loads demo seats. The ones that are sold become free again after two minutes ([4.3.4](#434-seat-inventory-service-sequence-and-states)).
 
 ### 3.3 Your first booking
 
@@ -654,12 +654,13 @@ erDiagram
 
 ![seat-inventory-service](docs/images/chip-inventory.svg) **Port** 9292 · **Schema** `inventory`
 
-💺 It holds, sells and releases seats, and decides the outcome of the saga. It has no business API: it works only with Kafka events.
+💺 It holds, sells and releases seats, and decides the outcome of the saga. Seats only change through Kafka events: its API is read-only.
 
 #### 4.3.1 seat-inventory-service endpoints
 
 | Method | Path | Access | Purpose |
 |:---:|---|---|---|
+| ![GET](docs/images/chip-get.svg) | `/seat-inventory-service/shows/{showId}/seats` | 🌐 Public | Seats of a show and the status of each one |
 | ![GET](docs/images/chip-get.svg) | `/actuator/health` | 🌐 Public | Health of the service and its database |
 | ![GET](docs/images/chip-get.svg) | `/actuator/health/liveness` | 🌐 Public | Probe: the process is alive |
 | ![GET](docs/images/chip-get.svg) | `/actuator/health/readiness` | 🌐 Public | Probe: it can receive traffic |
@@ -667,8 +668,25 @@ erDiagram
 | ![GET](docs/images/chip-get.svg) | `/actuator` | 🌐 Public | Index of the Actuator endpoints |
 
 ```bash
-curl http://localhost:9292/actuator/health
+curl http://localhost:9292/seat-inventory-service/shows/SHOW_101/seats
 ```
+
+The response has every seat of the show. This example is shortened:
+
+```json
+{
+  "showId": "SHOW_101",
+  "seats": [
+    { "seatNumber": "A1", "status": "AVAILABLE" },
+    { "seatNumber": "A3", "status": "LOCKED" },
+    { "seatNumber": "A4", "status": "RESERVED" }
+  ]
+}
+```
+
+1. It does not say which booking holds each seat.
+2. It is a snapshot: an `AVAILABLE` seat can be taken right after. The saga decides, when it holds the seat.
+3. If the show does not exist it answers `404`, with `SHOW_NOT_FOUND` in `errorCode`.
 
 #### 4.3.2 seat-inventory-service events
 
@@ -793,6 +811,15 @@ stateDiagram-v2
 | ![AVAILABLE](docs/images/chip-available.svg) | Free |
 | ![LOCKED](docs/images/chip-locked.svg) | Held while the payment is processed |
 | ![RESERVED](docs/images/chip-reserved.svg) | Sold |
+
+**Demo replenishment.** The three demo shows only have three free seats each. To keep them from running out, the ones that a booking buys go back to `AVAILABLE` after two minutes.
+
+1. The booking stays `CONFIRMED` and no event is published, because its saga is already over.
+2. It only affects the shows in `app.demo-seats.show-ids`. The seats that the demo loads as already taken do not change.
+3. An empty `DEMO_SHOW_IDS` turns it off.
+
+> [!CAUTION]
+> Leave `DEMO_SHOW_IDS` empty if you sell real tickets for shows with those identifiers: a replenished seat can be sold again.
 
 #### 4.3.5 seat-inventory-service data model
 
@@ -1045,8 +1072,13 @@ sequenceDiagram
     autonumber
     actor V as 🧑 Visitor
     participant W as 🎨 showcase-service
+    participant S as 💺 seat-inventory-service
     participant B as 🎫 booking-service
     participant K as 📨 Kafka
+    V->>W: Chooses a film
+    W->>S: GET /seat-inventory-service/shows/{showId}/seats
+    S-->>W: Status of each seat
+    W-->>V: Seat map
     V->>W: Books some seats
     W->>B: POST /booking-service/bookSeat, with credentials and price
     B-->>W: 202 and booking code
@@ -1065,17 +1097,21 @@ sequenceDiagram
 3. **The last step is looked up**, because `booking-service` publishes no event when it closes the booking.
 4. **In slow motion.** The real saga takes a few seconds. The page shows the real events at one step every 2.6 seconds, and can be paused or moved by hand.
 5. **The server sets the price**: 1000 credits per seat. The browser only sends the show and the seats, which are checked.
+6. **The seats are the ones in the inventory.** They are read when each page is opened, so two visitors can choose the same one: the saga decides who gets it. The film titles belong to `showcase-service`.
+7. **Without the inventory**, the list of films is shown without the number of free seats. The seat map and the booking answer `503`.
 
 #### 4.5.3 The four endings
 
 | Ending | What is requested | Real? |
 |---|---|:---:|
-| It goes well (*Sale bien*) | Two free seats: 2000 credits | ✅ |
-| The payment is declined (*El pago se rechaza*) | Three seats: 3000 credits, over the limit of the gateway | ✅ |
+| It goes well (*Sale bien*) | Two free seats, or one if there are no more: up to 2000 credits | ✅ |
+| The payment is declined (*El pago se rechaza*) | Three free seats: 3000 credits, over the limit of the gateway | ✅ |
 | The seat is taken (*La butaca está ocupada*) | A seat that was already sold | ✅ |
-| Payments does not answer (*Pagos no responde*) | One seat, with `payment-service` stopped | 🎭 Simulated |
+| Payments does not answer (*Pagos no responde*) | One free seat, with `payment-service` stopped | 🎭 Simulated |
 
 The last one is simulated, and the page says so, because a visitor should not stop a service that the others are using.
+
+If a show does not have enough seats for an ending, that ending is disabled until they are replenished. The result page suggests the next ending in a show where it is possible.
 
 ---
 
@@ -1091,12 +1127,14 @@ Each service reads them from the environment or from the `.env` file. The enviro
 | `BOOKING_API_PASSWORD` | 🔴 required | Booking API password |
 | `BOOKING_API_USERNAME` | `booking-client` | Booking API user |
 | `BOOKING_API_URL` | `http://localhost:9191` | Address of `booking-service` for the web page |
+| `INVENTORY_API_URL` | `http://localhost:9292` | Address of `seat-inventory-service` for the web page |
 | `DB_HOST` | `localhost` | PostgreSQL server |
 | `DB_PORT` | `5433` | PostgreSQL port. It is not 5432 so it does not clash with a local installation |
 | `DB_NAME` | `moviebooking` | Database |
 | `DB_USERNAME` | `moviebooking` | PostgreSQL user |
 | `KAFKA_BOOTSTRAP_SERVERS` | `localhost:9092` | Kafka brokers |
 | `FLYWAY_LOCATIONS` | `classpath:db/migration,classpath:db/demo` | Remove `db/demo` to skip the demo seats; it does not delete the ones already loaded |
+| `DEMO_SHOW_IDS` | `SHOW_101,SHOW_202,SHOW_303` | Shows whose sold seats become free again. If it is empty, none are replenished |
 
 ### 5.2 Application properties
 
@@ -1104,6 +1142,8 @@ Each service reads them from the environment or from the `.env` file. The enviro
 |---|:---:|---|
 | `app.booking.expiration` | `2m` | Deadline of the saga: the seats are released after it |
 | `app.reservation.expiry-check-interval` | `5s` | How often expired reservations are searched for |
+| `app.demo-seats.sold-for` | `2m` | How long a demo seat stays sold |
+| `app.demo-seats.check-interval` | `10s` | How often demo seats to replenish are searched for |
 | `app.outbox.poll-interval` | `500ms` | How often events are sent to Kafka |
 | `app.kafka.partitions` | `3` | Partitions of each topic |
 | `app.kafka.replication-factor` | `1` | Replicas of each topic; raise it outside local environments |
@@ -1210,7 +1250,7 @@ All you need is Docker running: the integration tests create their own PostgreSQ
 5. 🐘 The three services share a PostgreSQL instance and user. Outside local environments, use one user per service with access only to its own schema.
 6. 🧱 The local Kafka does not allow deleting topics: with the data in a Windows folder, doing so stops the broker and it does not start again.
 7. 🏠 Kafka and PostgreSQL run locally with a single node and without encryption.
-8. 🎨 The web page does not know which seats have been sold: it always shows the demo ones, because `seat-inventory-service` has no API to look them up. They are not replenished either, so after a confirmed booking those seats end in `SEATS_UNAVAILABLE`.
+8. 🎨 The seat map does not update by itself: it shows the seats as they were when the page was opened. If someone takes a free seat in the meantime, or a sold one is replenished, the saga ends differently from what was chosen.
 9. 🌐 The web page does not limit how many bookings a visitor makes. Add a limit before publishing it on the Internet.
 
 ---

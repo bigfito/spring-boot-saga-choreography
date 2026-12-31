@@ -4,12 +4,17 @@ import com.bigfito.events.BookingCreatedEvent;
 import com.bigfito.showcase.adapter.out.catalog.DemoShowRepository;
 import com.bigfito.showcase.adapter.out.memory.InMemorySagaRepository;
 import com.bigfito.showcase.adapter.out.simulation.PaymentOutageSimulator;
-import com.bigfito.showcase.application.BookingUnavailableException;
 import com.bigfito.showcase.application.SagaService;
+import com.bigfito.showcase.application.ServiceUnavailableException;
 import com.bigfito.showcase.application.port.BookingGateway;
+import com.bigfito.showcase.application.port.SeatInventory;
 import com.bigfito.showcase.config.ShowcaseConfig;
+import com.bigfito.showcase.domain.Participant;
 import com.bigfito.showcase.domain.SagaMessage;
 import com.bigfito.showcase.domain.SagaStep;
+import com.bigfito.showcase.domain.SeatMap;
+import com.bigfito.showcase.domain.SeatStatus;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -26,7 +31,9 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -40,6 +47,9 @@ import static com.bigfito.showcase.domain.SagaStep.SEATS_REJECTED;
 import static com.bigfito.showcase.domain.SagaStep.SEATS_RELEASED;
 import static com.bigfito.showcase.domain.SagaStep.SEATS_SOLD;
 import static com.bigfito.showcase.domain.SagaStep.SEATS_TOO_LATE;
+import static com.bigfito.showcase.domain.SeatStatus.FREE;
+import static com.bigfito.showcase.domain.SeatStatus.HELD;
+import static com.bigfito.showcase.domain.SeatStatus.SOLD;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -47,10 +57,10 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
 /**
- * Renders the real templates and texts. Only booking-service is a mock.
+ * Renders the real templates and texts. Only the other services are mocks.
  */
 @WebMvcTest({ShowController.class, BookingController.class})
-@Import({ShowcaseConfig.class, SagaService.class, SagaStream.class, InMemorySagaRepository.class,
+@Import({ShowcaseConfig.class, SagaService.class, Availability.class, SagaStream.class, InMemorySagaRepository.class,
         DemoShowRepository.class, PaymentOutageSimulator.class})
 class PagesTest {
 
@@ -63,13 +73,23 @@ class PagesTest {
     private SagaService sagaService;
     @MockitoBean
     private BookingGateway bookingGateway;
+    @MockitoBean
+    private SeatInventory seatInventory;
 
     private final String bookingId = UUID.randomUUID().toString();
+
+    @BeforeEach
+    void loadSeats() {
+        seatsAre("SHOW_101", FREE, FREE, HELD, SOLD, FREE);
+        seatsAre("SHOW_202", FREE, SOLD, HELD, SOLD, SOLD);
+        seatsAre("SHOW_303", SOLD, SOLD, SOLD, SOLD, SOLD);
+    }
 
     @Test
     void homeShowsTheThreeFilms() {
         assertThat(page("/")).contains("Último tren a Marte", "Marea alta", "La relojera de Lisboa",
-                "href=\"/shows/SHOW_202\"", "seat-inventory-service").doesNotContain(MISSING_TEXT);
+                "href=\"/shows/SHOW_202\"", "seat-inventory-service",
+                "Sala 1, 3 butacas libres", "Sala 2, 1 butaca libre", "Sala 3, sin butacas libres").doesNotContain(MISSING_TEXT);
     }
 
     @ParameterizedTest
@@ -85,6 +105,48 @@ class PagesTest {
         };
         assertThat(html).contains("Reservar por %s créditos".formatted(amount)).doesNotContain(MISSING_TEXT);
         assertThat(html.split("checked=\"checked\"")).hasSize(Integer.parseInt(amount) / 1000 + 1);
+    }
+
+    @Test
+    @DisplayName("Without inventory the films are still shown, but the seats are not")
+    void worksWithoutInventoryWhereItCan() {
+        when(seatInventory.seatsOf(any()))
+                .thenThrow(new ServiceUnavailableException(Participant.INVENTORY, "down", null));
+
+        assertThat(page("/")).contains("Marea alta", "Sala 2<").doesNotContain("libre<", "libres<", MISSING_TEXT);
+        assertThat(mvc.get().uri("/shows/SHOW_101")).hasStatus(503)
+                .bodyText().contains("Inventario no contesta").doesNotContain(MISSING_TEXT);
+    }
+
+    @Test
+    @DisplayName("An ending without enough seats cannot be chosen, and the page says why")
+    void impossibleEndingIsDisabled() {
+        String html = page("/shows/SHOW_202?ending=DECLINED");
+
+        assertThat(html).contains("no quedan butacas suficientes", "Elige una butaca", "data-ending=\"SUCCESS\"")
+                .doesNotContain("data-ending=\"DECLINED\"", "checked=\"checked\"", MISSING_TEXT);
+    }
+
+    @Test
+    void showWithoutFreeSeatsOnlyOffersTheTakenSeat() {
+        assertThat(page("/shows/SHOW_303")).contains("no quedan butacas suficientes", "data-ending=\"TAKEN\"")
+                .doesNotContain("data-ending=\"SUCCESS\"", "data-ending=\"OUTAGE\"", MISSING_TEXT);
+    }
+
+    @Test
+    @DisplayName("The result suggests the next ending in a show that has seats for it")
+    void suggestsAPossibleEnding() {
+        book();
+        List.of(SEATS_LOCKED, PAYMENT_COMPLETED, SEATS_SOLD, BOOKING_CONFIRMED)
+                .forEach(step -> sagaService.stepTaken(bookingId, step, null));
+        String result = "/bookings/" + bookingId + "/result";
+
+        assertThat(page(result)).contains("/shows/SHOW_101?ending=DECLINED", "Probar otro final: El pago se rechaza<");
+
+        seatsAre("SHOW_101", SOLD, SOLD, HELD, SOLD, FREE);
+        seatsAre("SHOW_303", FREE, FREE, FREE, SOLD, FREE);
+        assertThat(page(result)).contains("/shows/SHOW_303?ending=DECLINED",
+                "Probar otro final: El pago se rechaza, en La relojera de Lisboa").doesNotContain(MISSING_TEXT);
     }
 
     static Stream<Arguments> endings() {
@@ -174,10 +236,18 @@ class PagesTest {
 
     @Test
     void tellsThatBookingIsDown() {
-        when(bookingGateway.book(any(), any(), anyLong())).thenThrow(new BookingUnavailableException("down", null));
+        when(bookingGateway.book(any(), any(), anyLong())).thenThrow(new ServiceUnavailableException(Participant.BOOKING, "down", null));
 
         assertThat(mvc.post().uri("/bookings").param("showId", "SHOW_101").param("seatIds", "A1")).hasStatus(503)
                 .bodyText().contains("Reservas no contesta");
+    }
+
+    private void seatsAre(String showId, SeatStatus... statuses) {
+        Map<String, SeatStatus> seats = new LinkedHashMap<>();
+        for (SeatStatus status : statuses) {
+            seats.put("A" + (seats.size() + 1), status);
+        }
+        when(seatInventory.seatsOf(showId)).thenReturn(new SeatMap(seats));
     }
 
     private void book() {

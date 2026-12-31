@@ -39,6 +39,7 @@ public class BookingController {
     private final SagaService sagaService;
     private final ShowRepository showRepository;
     private final SagaStream sagaStream;
+    private final Availability availability;
     private final JsonMapper jsonMapper;
 
     @PostMapping
@@ -80,7 +81,7 @@ public class BookingController {
         model.addAttribute("view", view);
         model.addAttribute("outcome", outcome.get());
         model.addAttribute("participants", Participant.values());
-        model.addAttribute("nextEnding", endingOf(outcome.get()).next());
+        model.addAttribute("next", availability.next(endingOf(outcome.get()).next(), view.show()));
         return "result";
     }
 

@@ -272,7 +272,7 @@ Cada servicio organiza su código en tres capas, cuyas dependencias apuntan siem
       java -jar services/showcase/target/showcase-service-0.0.1-SNAPSHOT.jar
       ```
 
-Flyway crea los esquemas y las tablas en el primer arranque, y carga asientos de demostración.
+Flyway crea los esquemas y las tablas en el primer arranque, y carga asientos de demostración. Los que se venden vuelven a quedar libres a los dos minutos ([4.3.4](#434-secuencia-y-estados-de-seat-inventory-service)).
 
 ### 3.3 Tu primera reserva
 
@@ -654,12 +654,13 @@ erDiagram
 
 ![seat-inventory-service](docs/images/chip-inventory.svg) **Puerto** 9292 · **Esquema** `inventory`
 
-💺 Aparta, vende y libera asientos, y decide el resultado de la saga. No tiene API de negocio: trabaja solo con eventos de Kafka.
+💺 Aparta, vende y libera asientos, y decide el resultado de la saga. Los asientos solo cambian con los eventos de Kafka: su API es de consulta.
 
 #### 4.3.1 Endpoints de seat-inventory-service
 
 | Método | Ruta | Acceso | Uso |
 |:---:|---|---|---|
+| ![GET](docs/images/chip-get.svg) | `/seat-inventory-service/shows/{showId}/seats` | 🌐 Público | Asientos de una función y el estado de cada uno |
 | ![GET](docs/images/chip-get.svg) | `/actuator/health` | 🌐 Público | Estado del servicio y de su base de datos |
 | ![GET](docs/images/chip-get.svg) | `/actuator/health/liveness` | 🌐 Público | Sonda: el proceso está vivo |
 | ![GET](docs/images/chip-get.svg) | `/actuator/health/readiness` | 🌐 Público | Sonda: puede recibir tráfico |
@@ -667,8 +668,25 @@ erDiagram
 | ![GET](docs/images/chip-get.svg) | `/actuator` | 🌐 Público | Índice de los endpoints de Actuator |
 
 ```bash
-curl http://localhost:9292/actuator/health
+curl http://localhost:9292/seat-inventory-service/shows/SHOW_101/seats
 ```
+
+La respuesta trae todos los asientos de la función. Este ejemplo está recortado:
+
+```json
+{
+  "showId": "SHOW_101",
+  "seats": [
+    { "seatNumber": "A1", "status": "AVAILABLE" },
+    { "seatNumber": "A3", "status": "LOCKED" },
+    { "seatNumber": "A4", "status": "RESERVED" }
+  ]
+}
+```
+
+1. No dice qué reserva retiene cada asiento.
+2. Es una foto del momento: un asiento `AVAILABLE` puede ocuparse justo después. Quien decide es la saga, al apartarlo.
+3. Si la función no existe responde `404`, con `SHOW_NOT_FOUND` en `errorCode`.
 
 #### 4.3.2 Eventos de seat-inventory-service
 
@@ -793,6 +811,15 @@ stateDiagram-v2
 | ![AVAILABLE](docs/images/chip-available.svg) | Libre |
 | ![LOCKED](docs/images/chip-locked.svg) | Apartado mientras se cobra |
 | ![RESERVED](docs/images/chip-reserved.svg) | Vendido |
+
+**Reposición de la demostración.** Las tres funciones de demostración solo tienen tres asientos libres cada una. Para que no se agoten, los que compra una reserva vuelven a `AVAILABLE` a los dos minutos.
+
+1. La reserva sigue `CONFIRMED` y no se publica ningún evento, porque su saga ya terminó.
+2. Solo afecta a las funciones de `app.demo-seats.show-ids`. Los asientos que la demostración carga ya ocupados no cambian.
+3. Se desactiva con `DEMO_SHOW_IDS` vacía.
+
+> [!CAUTION]
+> Deja `DEMO_SHOW_IDS` vacía si vendes entradas de verdad en funciones con esos identificadores: un asiento repuesto puede venderse otra vez.
 
 #### 4.3.5 Modelo de datos de seat-inventory-service
 
@@ -1045,8 +1072,13 @@ sequenceDiagram
     autonumber
     actor V as 🧑 Visitante
     participant W as 🎨 showcase-service
+    participant S as 💺 seat-inventory-service
     participant B as 🎫 booking-service
     participant K as 📨 Kafka
+    V->>W: Elige una película
+    W->>S: GET /seat-inventory-service/shows/{showId}/seats
+    S-->>W: Estado de cada butaca
+    W-->>V: Plano de la sala
     V->>W: Reserva unas butacas
     W->>B: POST /booking-service/bookSeat, con credenciales y precio
     B-->>W: 202 y código de reserva
@@ -1065,17 +1097,21 @@ sequenceDiagram
 3. **El último paso se consulta**, porque `booking-service` no publica ningún evento cuando cierra la reserva.
 4. **A cámara lenta.** La saga real dura unos segundos. La página enseña los eventos reales a un paso cada 2,6 segundos, y se puede pausar o avanzar a mano.
 5. **El precio lo fija el servidor**: 1000 créditos por butaca. Del navegador solo llegan la función y las butacas, que se comprueban.
+6. **Las butacas son las del inventario.** Se consultan al abrir cada página, así que dos visitantes pueden elegir la misma: la saga decide quién se la queda. Los títulos de las películas son de `showcase-service`.
+7. **Sin inventario**, la cartelera se muestra sin el número de butacas libres. El plano de la sala y la reserva responden `503`.
 
 #### 4.5.3 Los cuatro finales
 
 | Final | Qué se pide | ¿Real? |
 |---|---|:---:|
-| Sale bien | Dos butacas libres: 2000 créditos | ✅ |
-| El pago se rechaza | Tres butacas: 3000 créditos, por encima del límite de la pasarela | ✅ |
+| Sale bien | Dos butacas libres, o una si no quedan más: hasta 2000 créditos | ✅ |
+| El pago se rechaza | Tres butacas libres: 3000 créditos, por encima del límite de la pasarela | ✅ |
 | La butaca está ocupada | Una butaca que ya estaba vendida | ✅ |
-| Pagos no responde | Una butaca, con `payment-service` parado | 🎭 Simulado |
+| Pagos no responde | Una butaca libre, con `payment-service` parado | 🎭 Simulado |
 
 El último se simula, y la página lo indica, porque un visitante no debe parar un servicio que usan los demás.
+
+Si a una función no le quedan butacas para un final, ese final aparece desactivado hasta que se repongan. La página de resultado propone el siguiente final en una función donde sí sea posible.
 
 ---
 
@@ -1091,12 +1127,14 @@ Cada servicio las lee del entorno o del archivo `.env`. Las del entorno tienen p
 | `BOOKING_API_PASSWORD` | 🔴 obligatoria | Contraseña de la API de reservas |
 | `BOOKING_API_USERNAME` | `booking-client` | Usuario de la API de reservas |
 | `BOOKING_API_URL` | `http://localhost:9191` | Dirección de `booking-service` para la página web |
+| `INVENTORY_API_URL` | `http://localhost:9292` | Dirección de `seat-inventory-service` para la página web |
 | `DB_HOST` | `localhost` | Servidor de PostgreSQL |
 | `DB_PORT` | `5433` | Puerto de PostgreSQL. No es 5432 para no chocar con una instalación local |
 | `DB_NAME` | `moviebooking` | Base de datos |
 | `DB_USERNAME` | `moviebooking` | Usuario de PostgreSQL |
 | `KAFKA_BOOTSTRAP_SERVERS` | `localhost:9092` | Brokers de Kafka |
 | `FLYWAY_LOCATIONS` | `classpath:db/migration,classpath:db/demo` | Quita `db/demo` para no cargar asientos de demostración; no borra los ya cargados |
+| `DEMO_SHOW_IDS` | `SHOW_101,SHOW_202,SHOW_303` | Funciones cuyos asientos vendidos vuelven a quedar libres. Vacía, no se repone ninguno |
 
 ### 5.2 Propiedades de la aplicación
 
@@ -1104,6 +1142,8 @@ Cada servicio las lee del entorno o del archivo `.env`. Las del entorno tienen p
 |---|:---:|---|
 | `app.booking.expiration` | `2m` | Plazo de la saga: después se liberan los asientos |
 | `app.reservation.expiry-check-interval` | `5s` | Frecuencia con que se buscan reservas vencidas |
+| `app.demo-seats.sold-for` | `2m` | Tiempo que un asiento de demostración sigue vendido |
+| `app.demo-seats.check-interval` | `10s` | Frecuencia con que se buscan asientos de demostración que reponer |
 | `app.outbox.poll-interval` | `500ms` | Frecuencia de envío de eventos a Kafka |
 | `app.kafka.partitions` | `3` | Particiones de cada topic |
 | `app.kafka.replication-factor` | `1` | Réplicas de cada topic; súbelo fuera de local |
@@ -1210,7 +1250,7 @@ Solo hace falta tener Docker en marcha: las pruebas de integración crean su pro
 5. 🐘 Los tres servicios comparten instancia y usuario de PostgreSQL. Fuera de local, conviene un usuario por servicio con acceso solo a su esquema.
 6. 🧱 El Kafka local no permite borrar topics: con los datos en una carpeta de Windows, hacerlo detiene el broker y ya no arranca.
 7. 🏠 Kafka y PostgreSQL se ejecutan en local con un solo nodo y sin cifrado.
-8. 🎨 La página web no sabe qué butacas se han vendido: muestra siempre las de demostración, porque `seat-inventory-service` no tiene una API para consultarlas. Tampoco se reponen, así que tras una reserva confirmada esas butacas acaban en `SEATS_UNAVAILABLE`.
+8. 🎨 El plano de la sala no se actualiza solo: enseña las butacas como estaban al abrir la página. Si mientras tanto alguien se queda con una butaca libre, o se repone una vendida, la saga termina con un final distinto del elegido.
 9. 🌐 La página web no limita cuántas reservas hace un visitante. Conviene añadirlo antes de publicarla en Internet.
 
 ---

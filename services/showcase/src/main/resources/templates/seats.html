@@ -14,7 +14,7 @@
             <div class="screen" aria-hidden="true" th:text="#{seats.screen}">Pantalla</div>
             <fieldset class="row">
                 <legend class="visually-hidden" th:text="#{seats.legend}">Butacas</legend>
-                <label class="seat" th:each="seat : ${show.seats()}"
+                <label class="seat" th:each="seat : ${seatMap.seats()}"
                        th:with="status=${#strings.toLowerCase(seat.value.name())}, picked=${chosen.contains(seat.key)}"
                        th:classappend="${status}">
                     <input type="checkbox" name="seatIds" th:value="${seat.key}" th:checked="${picked}"
@@ -30,19 +30,24 @@
             </fieldset>
             <section class="endings">
                 <h2 th:text="#{seats.endings}">¿Qué final quieres ver?</h2>
-                <a th:each="option : ${endings}" th:data-ending="${option.name()}"
+                <th:block th:each="option : ${endings}">
+                <span class="off" th:unless="${possibleEndings.contains(option)}"
+                      th:text="#{${'ending.' + option.name()}}">Sale bien</span>
+                <a th:if="${possibleEndings.contains(option)}" th:data-ending="${option.name()}"
                    th:href="@{/shows/{id}(id=${show.id()},ending=${option.name()})}"
                    th:aria-current="${option == ending} ? 'true'"
                    th:text="#{${'ending.' + option.name()}}"
                    th:data-hint="#{${'ending.' + option.name() + '.hint'}(${#strings.toString(paymentLimit)},${#strings.toString(declinedAmount)},${soldSeat})}">Sale bien</a>
-                <p data-hint th:text="#{${'ending.' + ending.name() + '.hint'}(${#strings.toString(paymentLimit)},${#strings.toString(declinedAmount)},${soldSeat})}">
+                </th:block>
+                <p data-hint th:if="${chosen.isEmpty()}" th:text="#{ending.impossible}">Ahora no quedan butacas suficientes.</p>
+                <p data-hint th:unless="${chosen.isEmpty()}" th:text="#{${'ending.' + ending.name() + '.hint'}(${#strings.toString(paymentLimit)},${#strings.toString(declinedAmount)},${soldSeat})}">
                     Hasta 2000 créditos, el pago se aprueba.</p>
             </section>
         </section>
         <aside class="order">
             <article th:replace="~{fragments :: ticket(${ticket})}"></article>
-            <button class="button large" data-submit th:data-empty="#{seats.empty}" th:data-book="#{seats.book('{0}')}"
-                    th:text="#{seats.book(${#strings.toString(ticket.amount())})}">Reservar por 2000 créditos</button>
+            <button class="button large" data-submit th:disabled="${chosen.isEmpty()}" th:data-empty="#{seats.empty}" th:data-book="#{seats.book('{0}')}"
+                    th:text="${chosen.isEmpty()} ? #{seats.empty} : #{seats.book(${#strings.toString(ticket.amount())})}">Reservar por 2000 créditos</button>
         </aside>
     </form>
 </main>

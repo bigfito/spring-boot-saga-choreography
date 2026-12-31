@@ -45,7 +45,7 @@ class PaymentServiceTest {
     @DisplayName("Stores the gateway outcome and publishes the payment event")
     void chargesAccordingToGatewayOutcome(boolean approved, PaymentStatus expectedStatus) {
         when(paymentRepository.existsById(BOOKING_ID)).thenReturn(false);
-        when(paymentGateway.charge(AMOUNT)).thenReturn(approved);
+        when(paymentGateway.charge(BOOKING_ID, AMOUNT)).thenReturn(approved);
 
         paymentService.charge(BOOKING_ID, AMOUNT);
 

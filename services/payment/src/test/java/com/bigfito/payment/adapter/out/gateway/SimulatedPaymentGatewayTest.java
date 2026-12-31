@@ -14,6 +14,6 @@ class SimulatedPaymentGatewayTest {
     @CsvSource({"1, true", "1999, true", "2000, true", "2001, false"})
     @DisplayName("Approves charges up to 2000 and declines above it")
     void chargesUpToTheLimit(long amount, boolean expectedOutcome) {
-        assertThat(gateway.charge(amount)).isEqualTo(expectedOutcome);
+        assertThat(gateway.charge("b1", amount)).isEqualTo(expectedOutcome);
     }
 }

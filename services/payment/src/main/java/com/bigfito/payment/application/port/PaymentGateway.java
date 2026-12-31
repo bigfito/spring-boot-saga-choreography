@@ -8,7 +8,8 @@ public interface PaymentGateway {
     /**
      * Attempts to charge the given amount.
      *
+     * @param bookingId identifies the charge, so a real gateway can reject a repeated one
      * @return {@code true} if the charge was approved, {@code false} if declined
      */
-    boolean charge(long amount);
+    boolean charge(String bookingId, long amount);
 }

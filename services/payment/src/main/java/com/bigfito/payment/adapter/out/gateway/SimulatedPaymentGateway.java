@@ -12,7 +12,7 @@ public class SimulatedPaymentGateway implements PaymentGateway {
     static final long MAX_AMOUNT = 2_000;
 
     @Override
-    public boolean charge(long amount) {
+    public boolean charge(String bookingId, long amount) {
         return amount <= MAX_AMOUNT;
     }
 }

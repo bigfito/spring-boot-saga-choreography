@@ -32,7 +32,8 @@ public class PaymentService {
             log.info("Booking {} already has a payment, it is not charged again", bookingId);
             return;
         }
-        PaymentStatus status = paymentGateway.charge(amount) ? PaymentStatus.COMPLETED : PaymentStatus.DECLINED;
+        boolean approved = paymentGateway.charge(bookingId, amount);
+        PaymentStatus status = approved ? PaymentStatus.COMPLETED : PaymentStatus.DECLINED;
         Payment payment = new Payment(bookingId, amount, status);
         paymentRepository.save(payment);
         paymentEventPublisher.publish(payment);

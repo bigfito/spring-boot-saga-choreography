@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 
-import static com.bigfito.messaging.kafka.KafkaConstants.MOVIE_BOOKING_EVENTS_TOPIC;
+import static com.bigfito.messaging.kafka.SagaTopics.MOVIE_BOOKING_EVENTS_TOPIC;
 
 /**
  * Publishes newly created bookings to the transactional outbox to start the saga.

@@ -18,7 +18,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Instant;
 
-import static com.bigfito.messaging.kafka.KafkaConstants.SEAT_RESERVED_TOPIC;
+import static com.bigfito.messaging.kafka.SagaTopics.SEAT_RESERVED_TOPIC;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
 

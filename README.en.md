@@ -686,7 +686,7 @@ curl http://localhost:9292/actuator/health
 
 3. **Configuration:** both `app.kafka` properties must be greater than 0.
 
-4. **`SeatInventory` and `SeatReservation` entities:** before saving, they check the required fields and the column lengths. `SeatReservation` also requires an amount greater than 0.
+4. **`Seat` and `SeatReservation` entities:** before saving, they check the required fields and the column lengths. `SeatReservation` also requires an amount greater than 0.
 
 #### 4.3.4 seat-inventory-service sequence and states
 

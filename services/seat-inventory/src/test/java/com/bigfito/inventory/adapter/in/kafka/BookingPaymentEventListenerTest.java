@@ -29,7 +29,7 @@ class BookingPaymentEventListenerTest {
     void delegatesPaymentEvent(boolean paid) {
         listener.consume(new BookingPaymentEvent("b1", paid, 1000));
 
-        verify(seatInventoryService).handlePayment("b1", paid);
+        verify(seatInventoryService).completeReservation("b1", paid);
     }
 
     @Test
@@ -37,7 +37,7 @@ class BookingPaymentEventListenerTest {
     void propagatesErrors() {
         var event = new BookingPaymentEvent("b1", true, 1000);
         var failure = new IllegalStateException("database error");
-        doThrow(failure).when(seatInventoryService).handlePayment("b1", true);
+        doThrow(failure).when(seatInventoryService).completeReservation("b1", true);
 
         assertThatThrownBy(() -> listener.consume(event)).isSameAs(failure);
     }

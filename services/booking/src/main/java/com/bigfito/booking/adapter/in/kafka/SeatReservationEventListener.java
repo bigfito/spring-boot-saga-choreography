@@ -11,8 +11,7 @@ import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.messaging.handler.annotation.Payload;
 import org.springframework.stereotype.Component;
 
-import static com.bigfito.messaging.kafka.KafkaConstants.MOVIE_BOOKING_GROUP;
-import static com.bigfito.messaging.kafka.KafkaConstants.SEAT_RESERVED_TOPIC;
+import static com.bigfito.messaging.kafka.SagaTopics.SEAT_RESERVED_TOPIC;
 
 /**
  * Receives the outcome of each saga. Exceptions are not caught here: the shared error handler retries them or
@@ -25,7 +24,7 @@ public class SeatReservationEventListener {
 
     private final BookingService bookingService;
 
-    @KafkaListener(topics = SEAT_RESERVED_TOPIC, groupId = MOVIE_BOOKING_GROUP)
+    @KafkaListener(topics = SEAT_RESERVED_TOPIC)
     public void consume(@Payload @Valid SeatReservationEvent event) {
         log.debug("Seat reservation event {} received for booking {}", event.status(), event.bookingId());
         switch (event.status()) {

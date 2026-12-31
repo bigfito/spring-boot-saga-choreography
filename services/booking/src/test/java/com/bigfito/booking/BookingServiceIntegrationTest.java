@@ -35,9 +35,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
-import static com.bigfito.messaging.kafka.KafkaConstants.DEAD_LETTER_SUFFIX;
-import static com.bigfito.messaging.kafka.KafkaConstants.MOVIE_BOOKING_EVENTS_TOPIC;
-import static com.bigfito.messaging.kafka.KafkaConstants.SEAT_RESERVED_TOPIC;
+import static com.bigfito.messaging.kafka.SagaTopics.DEAD_LETTER_SUFFIX;
+import static com.bigfito.messaging.kafka.SagaTopics.MOVIE_BOOKING_EVENTS_TOPIC;
+import static com.bigfito.messaging.kafka.SagaTopics.SEAT_RESERVED_TOPIC;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;

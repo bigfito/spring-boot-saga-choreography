@@ -1,11 +1,11 @@
 package com.bigfito.inventory.application;
 
-import com.bigfito.inventory.application.port.SeatInventoryRepository;
+import com.bigfito.inventory.application.port.SeatRepository;
 import com.bigfito.inventory.application.port.SeatReservationEventPublisher;
 import com.bigfito.inventory.application.port.SeatReservationRepository;
 import com.bigfito.inventory.domain.ReservationFailureReason;
 import com.bigfito.inventory.domain.ReservationStatus;
-import com.bigfito.inventory.domain.SeatInventory;
+import com.bigfito.inventory.domain.Seat;
 import com.bigfito.inventory.domain.SeatReservation;
 import com.bigfito.inventory.domain.SeatStatus;
 import org.junit.jupiter.api.DisplayName;
@@ -47,7 +47,7 @@ class SeatInventoryServiceTest {
     private static final long AMOUNT = 500;
 
     @Mock
-    private SeatInventoryRepository seatRepository;
+    private SeatRepository seatRepository;
     @Mock
     private SeatReservationRepository reservationRepository;
     @Mock
@@ -58,11 +58,11 @@ class SeatInventoryServiceTest {
     @Test
     @DisplayName("Locks the seats when all of them are available, counting a repeated seat once")
     void locksAvailableSeats() {
-        SeatInventory first = seat("A1", SeatStatus.AVAILABLE);
-        SeatInventory second = seat("A2", SeatStatus.AVAILABLE);
+        Seat first = seat("A1", SeatStatus.AVAILABLE);
+        Seat second = seat("A2", SeatStatus.AVAILABLE);
         when(seatRepository.findSeatsForUpdate(SHOW_ID, Set.of("A1", "A2"))).thenReturn(List.of(first, second));
 
-        service.handleBooking(booking("A1", "A2", "A1"));
+        service.holdSeats(booking("A1", "A2", "A1"));
 
         assertThat(List.of(first, second)).allSatisfy(seat -> {
             assertThat(seat.getStatus()).isEqualTo(SeatStatus.LOCKED);
@@ -74,10 +74,10 @@ class SeatInventoryServiceTest {
     @Test
     @DisplayName("Rejects the booking and locks nothing when a seat does not exist")
     void rejectsMissingSeat() {
-        SeatInventory existing = seat("A1", SeatStatus.AVAILABLE);
+        Seat existing = seat("A1", SeatStatus.AVAILABLE);
         when(seatRepository.findSeatsForUpdate(SHOW_ID, Set.of("A1", "Z9"))).thenReturn(List.of(existing));
 
-        service.handleBooking(booking("A1", "Z9"));
+        service.holdSeats(booking("A1", "Z9"));
 
         assertThat(existing.isAvailable()).isTrue();
         verifySavedAndPublished(REJECTED, SEATS_UNAVAILABLE);
@@ -87,11 +87,11 @@ class SeatInventoryServiceTest {
     @EnumSource(value = SeatStatus.class, names = {"LOCKED", "RESERVED"})
     @DisplayName("Rejects the booking and locks nothing when a seat is taken")
     void rejectsTakenSeat(SeatStatus taken) {
-        SeatInventory free = seat("A1", SeatStatus.AVAILABLE);
+        Seat free = seat("A1", SeatStatus.AVAILABLE);
         when(seatRepository.findSeatsForUpdate(SHOW_ID, Set.of("A1", "A2")))
                 .thenReturn(List.of(free, seat("A2", taken)));
 
-        service.handleBooking(booking("A1", "A2"));
+        service.holdSeats(booking("A1", "A2"));
 
         assertThat(free.isAvailable()).isTrue();
         verifySavedAndPublished(REJECTED, SEATS_UNAVAILABLE);
@@ -100,7 +100,7 @@ class SeatInventoryServiceTest {
     @Test
     @DisplayName("Rejects a booking without seats")
     void rejectsBookingWithoutSeats() {
-        service.handleBooking(booking());
+        service.holdSeats(booking());
 
         verifySavedAndPublished(REJECTED, SEATS_UNAVAILABLE);
     }
@@ -108,7 +108,7 @@ class SeatInventoryServiceTest {
     @Test
     @DisplayName("Rejects an expired booking without looking at the seats")
     void rejectsExpiredBooking() {
-        service.handleBooking(new ReserveSeatsCommand(BOOKING_ID, SHOW_ID, List.of("A1"), AMOUNT,
+        service.holdSeats(new ReserveSeatsCommand(BOOKING_ID, SHOW_ID, List.of("A1"), AMOUNT,
                 Instant.now().minusSeconds(1)));
 
         verifyNoInteractions(seatRepository);
@@ -120,7 +120,7 @@ class SeatInventoryServiceTest {
     void ignoresDuplicatedBooking() {
         when(reservationRepository.existsById(BOOKING_ID)).thenReturn(true);
 
-        service.handleBooking(booking("A1"));
+        service.holdSeats(booking("A1"));
 
         verify(reservationRepository, never()).save(any());
         verifyNoInteractions(seatRepository, eventPublisher);
@@ -130,11 +130,11 @@ class SeatInventoryServiceTest {
     @DisplayName("Sells the seats when the booking is paid")
     void confirmsPaidBooking() {
         SeatReservation reservation = lockedReservation();
-        SeatInventory seat = seat("A1", SeatStatus.LOCKED);
+        Seat seat = seat("A1", SeatStatus.LOCKED);
         when(reservationRepository.findForUpdate(BOOKING_ID)).thenReturn(Optional.of(reservation));
         when(seatRepository.findSeatsOfBookingsForUpdate(List.of(BOOKING_ID))).thenReturn(List.of(seat));
 
-        service.handlePayment(BOOKING_ID, true);
+        service.completeReservation(BOOKING_ID, true);
 
         assertThat(seat.getStatus()).isEqualTo(SeatStatus.RESERVED);
         assertThat(seat.getCurrentBookingId()).isEqualTo(BOOKING_ID);
@@ -145,11 +145,11 @@ class SeatInventoryServiceTest {
     @DisplayName("Gives the seats back when the payment is declined")
     void releasesDeclinedBooking() {
         SeatReservation reservation = lockedReservation();
-        SeatInventory seat = seat("A1", SeatStatus.LOCKED);
+        Seat seat = seat("A1", SeatStatus.LOCKED);
         when(reservationRepository.findForUpdate(BOOKING_ID)).thenReturn(Optional.of(reservation));
         when(seatRepository.findSeatsOfBookingsForUpdate(List.of(BOOKING_ID))).thenReturn(List.of(seat));
 
-        service.handlePayment(BOOKING_ID, false);
+        service.completeReservation(BOOKING_ID, false);
 
         assertThat(seat.isAvailable()).isTrue();
         assertThat(seat.getCurrentBookingId()).isNull();
@@ -164,7 +164,7 @@ class SeatInventoryServiceTest {
         reservation.release(BOOKING_EXPIRED);
         when(reservationRepository.findForUpdate(BOOKING_ID)).thenReturn(Optional.of(reservation));
 
-        service.handlePayment(BOOKING_ID, paid);
+        service.completeReservation(BOOKING_ID, paid);
 
         assertThat(reservation.getStatus()).isEqualTo(RELEASED);
         assertThat(reservation.getFailureReason()).isEqualTo(BOOKING_EXPIRED);
@@ -176,7 +176,7 @@ class SeatInventoryServiceTest {
     void ignoresPaymentOfUnknownBooking() {
         when(reservationRepository.findForUpdate(BOOKING_ID)).thenReturn(Optional.empty());
 
-        service.handlePayment(BOOKING_ID, true);
+        service.completeReservation(BOOKING_ID, true);
 
         verifyNoInteractions(seatRepository, eventPublisher);
     }
@@ -184,7 +184,7 @@ class SeatInventoryServiceTest {
     @Test
     @DisplayName("Releases the expired reservations and reports how many")
     void releasesExpiredReservations() {
-        SeatInventory seat = seat("A1", SeatStatus.LOCKED);
+        Seat seat = seat("A1", SeatStatus.LOCKED);
         when(reservationRepository.findExpiredForUpdate(any(), anyInt())).thenReturn(List.of(lockedReservation()));
         when(seatRepository.findSeatsOfBookingsForUpdate(List.of(BOOKING_ID))).thenReturn(List.of(seat));
 
@@ -230,12 +230,14 @@ class SeatInventoryServiceTest {
         return SeatReservation.locked(BOOKING_ID, SHOW_ID, AMOUNT, Instant.now().plusSeconds(60));
     }
 
-    private static SeatInventory seat(String number, SeatStatus status) {
-        return SeatInventory.builder()
-                .showId(SHOW_ID)
-                .seatNumber(number)
-                .status(status)
-                .currentBookingId(status == SeatStatus.AVAILABLE ? null : BOOKING_ID)
-                .build();
+    private static Seat seat(String number, SeatStatus status) {
+        var seat = new Seat("theater", SHOW_ID, number, "screen");
+        if (status != SeatStatus.AVAILABLE) {
+            seat.lockFor(BOOKING_ID);
+        }
+        if (status == SeatStatus.RESERVED) {
+            seat.reserve();
+        }
+        return seat;
     }
 }

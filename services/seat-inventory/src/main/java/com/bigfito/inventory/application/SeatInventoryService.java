@@ -1,10 +1,10 @@
 package com.bigfito.inventory.application;
 
-import com.bigfito.inventory.application.port.SeatInventoryRepository;
+import com.bigfito.inventory.application.port.SeatRepository;
 import com.bigfito.inventory.application.port.SeatReservationEventPublisher;
 import com.bigfito.inventory.application.port.SeatReservationRepository;
 import com.bigfito.inventory.domain.ReservationFailureReason;
-import com.bigfito.inventory.domain.SeatInventory;
+import com.bigfito.inventory.domain.Seat;
 import com.bigfito.inventory.domain.SeatReservation;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -29,7 +29,7 @@ public class SeatInventoryService {
     /** Most reservations released in one transaction, to keep it short. */
     public static final int EXPIRY_BATCH_SIZE = 50;
 
-    private final SeatInventoryRepository seatRepository;
+    private final SeatRepository seatRepository;
     private final SeatReservationRepository reservationRepository;
     private final SeatReservationEventPublisher eventPublisher;
 
@@ -37,12 +37,12 @@ public class SeatInventoryService {
      * Locks every seat of the booking, or none of them, and announces the result.
      */
     @Transactional
-    public void handleBooking(ReserveSeatsCommand command) {
+    public void holdSeats(ReserveSeatsCommand command) {
         if (reservationRepository.existsById(command.bookingId())) {
             log.info("Booking {} was already processed, ignoring the duplicate", command.bookingId());
             return;
         }
-        SeatReservation reservation = reserveSeats(command);
+        SeatReservation reservation = lockSeats(command);
         reservationRepository.save(reservation);
         publish(reservation);
     }
@@ -51,7 +51,7 @@ public class SeatInventoryService {
      * Sells the locked seats if the booking was paid, or gives them back if it was declined.
      */
     @Transactional
-    public void handlePayment(String bookingId, boolean paid) {
+    public void completeReservation(String bookingId, boolean paid) {
         Optional<SeatReservation> found = reservationRepository.findForUpdate(bookingId);
         if (found.isEmpty()) {
             log.warn("Payment event for unknown booking {}, ignoring it", bookingId);
@@ -63,7 +63,7 @@ public class SeatInventoryService {
                     bookingId, reservation.getStatus(), paid);
             return;
         }
-        applyPayment(reservation, paid);
+        sellOrReleaseSeats(reservation, paid);
         publish(reservation);
     }
 
@@ -80,7 +80,7 @@ public class SeatInventoryService {
         }
         List<String> bookingIds = expired.stream().map(SeatReservation::getBookingId).toList();
         // One query for the whole batch: going booking by booking would lock the seats out of order.
-        seatRepository.findSeatsOfBookingsForUpdate(bookingIds).forEach(SeatInventory::release);
+        seatRepository.findSeatsOfBookingsForUpdate(bookingIds).forEach(Seat::release);
         expired.forEach(reservation -> {
             reservation.release(ReservationFailureReason.BOOKING_EXPIRED);
             publish(reservation);
@@ -88,35 +88,38 @@ public class SeatInventoryService {
         return expired.size();
     }
 
-    private SeatReservation reserveSeats(ReserveSeatsCommand command) {
+    private SeatReservation lockSeats(ReserveSeatsCommand command) {
         if (!command.expiresAt().isAfter(Instant.now())) {
-            return SeatReservation.rejected(command.bookingId(), command.showId(), command.amount(),
-                    command.expiresAt(), ReservationFailureReason.BOOKING_EXPIRED);
+            return rejected(command, ReservationFailureReason.BOOKING_EXPIRED);
         }
         Set<String> requestedSeats = new HashSet<>(command.seatIds());
-        List<SeatInventory> seats = seatRepository.findSeatsForUpdate(command.showId(), requestedSeats);
+        List<Seat> seats = seatRepository.findSeatsForUpdate(command.showId(), requestedSeats);
         if (!allAvailable(requestedSeats, seats)) {
-            return SeatReservation.rejected(command.bookingId(), command.showId(), command.amount(),
-                    command.expiresAt(), ReservationFailureReason.SEATS_UNAVAILABLE);
+            return rejected(command, ReservationFailureReason.SEATS_UNAVAILABLE);
         }
         seats.forEach(seat -> seat.lockFor(command.bookingId()));
         return SeatReservation.locked(command.bookingId(), command.showId(), command.amount(), command.expiresAt());
     }
 
-    private boolean allAvailable(Set<String> requestedSeats, List<SeatInventory> foundSeats) {
+    private static SeatReservation rejected(ReserveSeatsCommand command, ReservationFailureReason reason) {
+        return SeatReservation.rejected(command.bookingId(), command.showId(), command.amount(), command.expiresAt(),
+                reason);
+    }
+
+    private boolean allAvailable(Set<String> requestedSeats, List<Seat> foundSeats) {
         // The number of seats is compared because a seat that does not exist is simply missing from the list.
         return !requestedSeats.isEmpty()
                 && foundSeats.size() == requestedSeats.size()
-                && foundSeats.stream().allMatch(SeatInventory::isAvailable);
+                && foundSeats.stream().allMatch(Seat::isAvailable);
     }
 
-    private void applyPayment(SeatReservation reservation, boolean paid) {
-        List<SeatInventory> seats = seatRepository.findSeatsOfBookingsForUpdate(List.of(reservation.getBookingId()));
+    private void sellOrReleaseSeats(SeatReservation reservation, boolean paid) {
+        List<Seat> seats = seatRepository.findSeatsOfBookingsForUpdate(List.of(reservation.getBookingId()));
         if (paid) {
-            seats.forEach(SeatInventory::reserve);
+            seats.forEach(Seat::reserve);
             reservation.confirm();
         } else {
-            seats.forEach(SeatInventory::release);
+            seats.forEach(Seat::release);
             reservation.release(ReservationFailureReason.PAYMENT_DECLINED);
         }
     }

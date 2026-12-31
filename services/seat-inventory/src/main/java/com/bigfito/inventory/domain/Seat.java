@@ -13,8 +13,6 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.AccessLevel;
-import lombok.AllArgsConstructor;
-import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
@@ -27,9 +25,7 @@ import java.time.Instant;
 @Table(name = "seat_inventory")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-@AllArgsConstructor(access = AccessLevel.PRIVATE)
-@Builder
-public class SeatInventory {
+public class Seat {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -58,6 +54,15 @@ public class SeatInventory {
 
     @NotNull
     private Instant lastUpdated;
+
+    /** Creates a seat that any booking can take. */
+    public Seat(String theaterId, String showId, String seatNumber, String screenId) {
+        this.theaterId = theaterId;
+        this.showId = showId;
+        this.seatNumber = seatNumber;
+        this.screenId = screenId;
+        this.status = SeatStatus.AVAILABLE;
+    }
 
     public boolean isAvailable() {
         return status == SeatStatus.AVAILABLE;

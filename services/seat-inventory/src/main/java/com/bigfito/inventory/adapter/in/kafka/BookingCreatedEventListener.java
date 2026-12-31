@@ -10,8 +10,7 @@ import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.messaging.handler.annotation.Payload;
 import org.springframework.stereotype.Component;
 
-import static com.bigfito.messaging.kafka.KafkaConstants.MOVIE_BOOKING_EVENTS_TOPIC;
-import static com.bigfito.messaging.kafka.KafkaConstants.SEAT_EVENT_GROUP;
+import static com.bigfito.messaging.kafka.SagaTopics.MOVIE_BOOKING_EVENTS_TOPIC;
 
 /**
  * Receives the new bookings. Errors propagate to the shared Kafka error handler.
@@ -23,10 +22,10 @@ public class BookingCreatedEventListener {
 
     private final SeatInventoryService seatInventoryService;
 
-    @KafkaListener(topics = MOVIE_BOOKING_EVENTS_TOPIC, groupId = SEAT_EVENT_GROUP)
+    @KafkaListener(topics = MOVIE_BOOKING_EVENTS_TOPIC)
     public void consume(@Payload @Valid BookingCreatedEvent event) {
         log.info("Received booking created event for booking {}", event.bookingId());
-        seatInventoryService.handleBooking(new ReserveSeatsCommand(
+        seatInventoryService.holdSeats(new ReserveSeatsCommand(
                 event.bookingId(), event.showId(), event.seatIds(), event.amount(), event.expiresAt()));
     }
 }

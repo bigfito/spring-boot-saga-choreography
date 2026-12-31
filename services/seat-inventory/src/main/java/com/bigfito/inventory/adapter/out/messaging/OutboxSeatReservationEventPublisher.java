@@ -11,7 +11,7 @@ import com.bigfito.messaging.outbox.OutboxPublisher;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
-import static com.bigfito.messaging.kafka.KafkaConstants.SEAT_RESERVED_TOPIC;
+import static com.bigfito.messaging.kafka.SagaTopics.SEAT_RESERVED_TOPIC;
 
 /**
  * Translates seat reservation outcomes to contract events and stores them in the transactional outbox.

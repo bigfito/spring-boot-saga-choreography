@@ -3,6 +3,10 @@ spring:
     name: payment-service
   config:
     import: classpath:saga-defaults.yml
+  kafka:
+    consumer:
+      # Renaming it makes Kafka deliver every stored event again.
+      group-id: payment-event-group
 
 server:
   port: 9393

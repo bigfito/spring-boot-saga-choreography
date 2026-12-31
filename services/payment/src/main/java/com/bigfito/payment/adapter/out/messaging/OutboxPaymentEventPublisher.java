@@ -8,7 +8,7 @@ import com.bigfito.payment.domain.PaymentStatus;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
-import static com.bigfito.messaging.kafka.KafkaConstants.PAYMENT_EVENTS_TOPIC;
+import static com.bigfito.messaging.kafka.SagaTopics.PAYMENT_EVENTS_TOPIC;
 
 /**
  * Publishes payment outcomes to the transactional outbox.

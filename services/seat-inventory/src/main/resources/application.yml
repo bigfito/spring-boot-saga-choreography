@@ -3,6 +3,10 @@ spring:
     name: seat-inventory-service
   config:
     import: classpath:saga-defaults.yml
+  kafka:
+    consumer:
+      # Renaming it makes Kafka deliver every stored event again.
+      group-id: seat-event-group
   flyway:
     # Set FLYWAY_LOCATIONS=classpath:db/migration to start without the demo seats.
     locations: ${FLYWAY_LOCATIONS:classpath:db/migration,classpath:db/demo}

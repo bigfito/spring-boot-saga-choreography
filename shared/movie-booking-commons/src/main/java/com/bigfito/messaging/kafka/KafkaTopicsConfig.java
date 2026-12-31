@@ -10,10 +10,10 @@ import org.springframework.kafka.core.KafkaAdmin.NewTopics;
 
 import java.util.stream.Stream;
 
-import static com.bigfito.messaging.kafka.KafkaConstants.DEAD_LETTER_SUFFIX;
-import static com.bigfito.messaging.kafka.KafkaConstants.MOVIE_BOOKING_EVENTS_TOPIC;
-import static com.bigfito.messaging.kafka.KafkaConstants.PAYMENT_EVENTS_TOPIC;
-import static com.bigfito.messaging.kafka.KafkaConstants.SEAT_RESERVED_TOPIC;
+import static com.bigfito.messaging.kafka.SagaTopics.DEAD_LETTER_SUFFIX;
+import static com.bigfito.messaging.kafka.SagaTopics.MOVIE_BOOKING_EVENTS_TOPIC;
+import static com.bigfito.messaging.kafka.SagaTopics.PAYMENT_EVENTS_TOPIC;
+import static com.bigfito.messaging.kafka.SagaTopics.SEAT_RESERVED_TOPIC;
 
 /**
  * Declares every topic of the saga, so any service can start first.

@@ -34,7 +34,7 @@ class BookingCreatedEventListenerTest {
 
         listener.consume(event);
 
-        verify(seatInventoryService).handleBooking(
+        verify(seatInventoryService).holdSeats(
                 new ReserveSeatsCommand("b1", "show-1", List.of("A1", "A2"), 1000, expiresAt));
     }
 
@@ -43,7 +43,7 @@ class BookingCreatedEventListenerTest {
     void propagatesErrors() {
         var event = new BookingCreatedEvent("b1", "user-1", "show-1", List.of("A1"), 1000, Instant.now());
         var failure = new IllegalStateException("database error");
-        doThrow(failure).when(seatInventoryService).handleBooking(any());
+        doThrow(failure).when(seatInventoryService).holdSeats(any());
 
         assertThatThrownBy(() -> listener.consume(event)).isSameAs(failure);
     }

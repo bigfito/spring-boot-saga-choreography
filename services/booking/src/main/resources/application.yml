@@ -3,6 +3,10 @@ spring:
     name: booking-service
   config:
     import: classpath:saga-defaults.yml
+  kafka:
+    consumer:
+      # Renaming it makes Kafka deliver every stored event again.
+      group-id: movie-booking-group
 
 server:
   port: 9191

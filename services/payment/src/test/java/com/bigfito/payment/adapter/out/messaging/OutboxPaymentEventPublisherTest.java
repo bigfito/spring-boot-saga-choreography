@@ -12,7 +12,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import static com.bigfito.messaging.kafka.KafkaConstants.PAYMENT_EVENTS_TOPIC;
+import static com.bigfito.messaging.kafka.SagaTopics.PAYMENT_EVENTS_TOPIC;
 import static org.mockito.Mockito.verify;
 
 @ExtendWith(MockitoExtension.class)

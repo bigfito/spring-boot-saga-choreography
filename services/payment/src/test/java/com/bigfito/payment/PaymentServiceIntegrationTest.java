@@ -42,10 +42,9 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-import static com.bigfito.messaging.kafka.KafkaConstants.DEAD_LETTER_SUFFIX;
-import static com.bigfito.messaging.kafka.KafkaConstants.PAYMENT_EVENTS_TOPIC;
-import static com.bigfito.messaging.kafka.KafkaConstants.PAYMENT_EVENT_GROUP;
-import static com.bigfito.messaging.kafka.KafkaConstants.SEAT_RESERVED_TOPIC;
+import static com.bigfito.messaging.kafka.SagaTopics.DEAD_LETTER_SUFFIX;
+import static com.bigfito.messaging.kafka.SagaTopics.PAYMENT_EVENTS_TOPIC;
+import static com.bigfito.messaging.kafka.SagaTopics.SEAT_RESERVED_TOPIC;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
@@ -83,7 +82,7 @@ class PaymentServiceIntegrationTest {
     void openTopicReader() {
         Map<String, Object> properties = new HashMap<>(consumerFactory.getConfigurationProperties());
         // The group of the service, only to look at its progress: the reader never joins it nor commits offsets.
-        properties.put(ConsumerConfig.GROUP_ID_CONFIG, PAYMENT_EVENT_GROUP);
+        properties.put(ConsumerConfig.GROUP_ID_CONFIG, "payment-event-group");
         properties.put(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, false);
         topicReader = new DefaultKafkaConsumerFactory<>(properties, new StringDeserializer(), new StringDeserializer())
                 .createConsumer();

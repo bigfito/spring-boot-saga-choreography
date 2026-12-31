@@ -207,18 +207,20 @@ sequenceDiagram
 
 ### 2.5 Design decisions
 
-| # | Decision | What it gives | What it costs |
-|:---:|---|---|---|
-| 1 | Choreography instead of an orchestrator | Decoupled services: none of them calls another or knows the whole flow | The flow is spread out: no service of the saga knows its complete state |
-| 2 | Inventory decides the outcome | A single source of truth: payment and expiry compete for the same locked row and one wins | `seat-inventory-service` is critical: without it no booking moves forward or expires |
-| 3 | Transactional outbox with polling | The data and the event are saved together or not at all, with no extra infrastructure | Up to 500 ms per hop; a successful booking has four |
-| 4 | At-least-once delivery and idempotent consumers | No event is lost and repeating one is safe | Every consumer must keep state to detect duplicates |
-| 5 | Pessimistic seat locks, always in the same order | A seat is never sold twice and bookings do not deadlock each other | Bookings that want the same seats wait for their turn |
-| 6 | `202` response and later lookup | The API answers without waiting for the charge | The client has to poll until the outcome is known |
-| 7 | One schema per service in a single instance | Simple local operation | The instance is a single point of failure, and the services share a user: isolation is a convention |
-| 8 | Event contracts in a shared module | All the services compile against the same classes | An incompatible change requires a coordinated deployment |
-| 9 | Pragmatic hexagonal architecture, checked with ArchUnit | Domain and use cases isolated from Kafka, HTTP and shared contracts, without duplicating the JPA entities | More classes (ports, commands and dedicated enums) and explicit mapping in the adapters |
-| 10 | The web page is a separate service that takes no part in the saga | The whole saga can be watched without adding steps or events to it, and the credentials never reach the browser | It keeps the sagas in memory: they are forgotten on restart |
+| # | Decision | What it gives | What it costs | Alternative and why not |
+|:---:|---|---|---|---|
+| 1 | Choreography instead of an orchestrator | Decoupled services: none of them calls another or knows the whole flow | The flow is spread out: no service of the saga knows its complete state | A central orchestrator. It shows the flow in one place, but everyone depends on it, and this project wants to teach choreography |
+| 2 | Inventory decides the outcome | A single source of truth: payment and expiry compete for the same locked row and one wins | `seat-inventory-service` is critical: without it no booking moves forward or expires | Letting booking decide when the payment arrives. It does not hold the seats, so a payment and an expiry at the same time could end differently in each service |
+| 3 | Transactional outbox with polling | The data and the event are saved together or not at all, with no extra infrastructure | Up to 500 ms per hop; a successful booking has four | Publishing to Kafka after saving: if the service crashes in between, the event is lost. Or reading the database changes with Debezium: less delay, but more infrastructure |
+| 4 | At-least-once delivery and idempotent consumers | No event is lost and repeating one is safe | Every consumer must keep state to detect duplicates | Kafka transactions, with exactly-once delivery. They only cover Kafka: they do not include what is saved in PostgreSQL |
+| 5 | Pessimistic seat locks, always in the same order | A seat is never sold twice and bookings do not deadlock each other | Bookings that want the same seats wait for their turn | Optimistic locking, with a version number. Nobody waits, but the loser finds out at the end and its work must be repeated |
+| 6 | `202` response and later lookup | The API answers without waiting for the charge | The client has to poll until the outcome is known | Answering when the saga ends. It is easier for the client, but the request could stay open for the two minutes of the deadline |
+| 7 | One schema per service in a single instance | Simple local operation | The instance is a single point of failure, and the services share a user: isolation is a convention | One instance per service. The isolation is real, but three PostgreSQL have to be started and maintained locally |
+| 8 | Event contracts in a shared module | All the services compile against the same classes | An incompatible change requires a coordinated deployment | Copying the classes into each service: they can drift apart. Or a schema registry with Avro or Protobuf: it controls the changes, but it is one more service to maintain |
+| 9 | Pragmatic hexagonal architecture, checked with ArchUnit | Domain and use cases isolated from Kafka, HTTP and shared contracts, without duplicating the JPA entities | More classes (ports, commands and dedicated enums) and explicit mapping in the adapters | Strict hexagonal, with domain entities separate from the JPA ones: it isolates more, but duplicates classes. Or traditional layers: fewer classes, but the business logic mixes with Kafka and HTTP |
+| 10 | The web page is a separate service that takes no part in the saga | The whole saga can be watched without adding steps or events to it, and the credentials never reach the browser | It keeps the sagas in memory: they are forgotten on restart | Letting the browser call the APIs. It would expose the credentials and could not receive the Kafka events |
+
+The ten decisions are still in force on 31 December 2026. The last column compares them with other common options: it is not a record of what was discussed when they were made. The date of each change is in the Git history.
 
 Each service of the saga organizes its code into three layers whose dependencies always point inward (`adapter` → `application` → `domain`):
 

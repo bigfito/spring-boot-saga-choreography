@@ -207,18 +207,20 @@ sequenceDiagram
 
 ### 2.5 Decisiones de diseño
 
-| # | Decisión | Qué aporta | Qué cuesta |
-|:---:|---|---|---|
-| 1 | Coreografía en lugar de orquestador | Servicios desacoplados: ninguno llama a otro ni conoce el flujo completo | El flujo está repartido: ningún servicio de la saga conoce su estado completo |
-| 2 | Inventario decide el resultado | Una sola fuente de verdad: pago y vencimiento compiten por la misma fila bloqueada y gana uno | `seat-inventory-service` es crítico: sin él ninguna reserva avanza ni vence |
-| 3 | *Transactional outbox* con sondeo | Base de datos y evento se guardan juntos o no se guardan, sin infraestructura extra | Hasta 500 ms por salto; una reserva correcta tiene cuatro |
-| 4 | Entrega al menos una vez y consumidores idempotentes | No se pierden eventos y repetirlos es seguro | Cada consumidor debe guardar estado para detectar repetidos |
-| 5 | Bloqueo pesimista de asientos, siempre en el mismo orden | Un asiento no se vende dos veces y no hay interbloqueos entre reservas | Las reservas que piden los mismos asientos esperan su turno |
-| 6 | Respuesta `202` y consulta posterior | La API responde sin esperar al cobro | El cliente tiene que consultar hasta conocer el resultado |
-| 7 | Un esquema por servicio en una sola instancia | Operación local sencilla | La instancia es un punto único de fallo, y los servicios comparten usuario: el aislamiento es una convención |
-| 8 | Contratos de eventos en un módulo compartido | Todos los servicios compilan contra las mismas clases | Un cambio incompatible obliga a coordinar el despliegue |
-| 9 | Arquitectura hexagonal pragmática, verificada con ArchUnit | Negocio y casos de uso aislados de Kafka, HTTP y contratos compartidos, sin duplicar las entidades JPA | Más clases (puertos, comandos y enums propios) y conversión explícita en los adaptadores |
-| 10 | La página web es un servicio aparte que no participa en la saga | Se puede ver la saga completa sin añadirle pasos ni eventos, y las credenciales no llegan al navegador | Guarda las sagas en memoria: al reiniciar se olvidan |
+| # | Decisión | Qué aporta | Qué cuesta | Alternativa y por qué no |
+|:---:|---|---|---|---|
+| 1 | Coreografía en lugar de orquestador | Servicios desacoplados: ninguno llama a otro ni conoce el flujo completo | El flujo está repartido: ningún servicio de la saga conoce su estado completo | Un orquestador central. Muestra el flujo en un solo sitio, pero todos dependen de él, y este proyecto quiere enseñar la coreografía |
+| 2 | Inventario decide el resultado | Una sola fuente de verdad: pago y vencimiento compiten por la misma fila bloqueada y gana uno | `seat-inventory-service` es crítico: sin él ninguna reserva avanza ni vence | Que decida reservas al recibir el pago. No tiene los asientos, así que un pago y un vencimiento simultáneos podrían acabar distinto en cada servicio |
+| 3 | *Transactional outbox* con sondeo | Base de datos y evento se guardan juntos o no se guardan, sin infraestructura extra | Hasta 500 ms por salto; una reserva correcta tiene cuatro | Publicar en Kafka después de guardar: si el servicio cae en medio, el evento se pierde. O leer los cambios de la base con Debezium: menos espera, pero más infraestructura |
+| 4 | Entrega al menos una vez y consumidores idempotentes | No se pierden eventos y repetirlos es seguro | Cada consumidor debe guardar estado para detectar repetidos | Transacciones de Kafka, con entrega exactamente una vez. Solo cubren Kafka: no incluyen lo que se guarda en PostgreSQL |
+| 5 | Bloqueo pesimista de asientos, siempre en el mismo orden | Un asiento no se vende dos veces y no hay interbloqueos entre reservas | Las reservas que piden los mismos asientos esperan su turno | Bloqueo optimista, con un número de versión. Nadie espera, pero quien pierde se entera al final y hay que repetir su trabajo |
+| 6 | Respuesta `202` y consulta posterior | La API responde sin esperar al cobro | El cliente tiene que consultar hasta conocer el resultado | Responder cuando la saga termine. Es más cómodo para el cliente, pero la petición podría quedar abierta los dos minutos del plazo |
+| 7 | Un esquema por servicio en una sola instancia | Operación local sencilla | La instancia es un punto único de fallo, y los servicios comparten usuario: el aislamiento es una convención | Una instancia por servicio. El aislamiento es real, pero hay que arrancar y mantener tres PostgreSQL en local |
+| 8 | Contratos de eventos en un módulo compartido | Todos los servicios compilan contra las mismas clases | Un cambio incompatible obliga a coordinar el despliegue | Copiar las clases en cada servicio: pueden acabar distintas. O un registro de esquemas con Avro o Protobuf: controla los cambios, pero es otro servicio que mantener |
+| 9 | Arquitectura hexagonal pragmática, verificada con ArchUnit | Negocio y casos de uso aislados de Kafka, HTTP y contratos compartidos, sin duplicar las entidades JPA | Más clases (puertos, comandos y enums propios) y conversión explícita en los adaptadores | Hexagonal estricta, con entidades de dominio separadas de las de JPA: aísla más, pero duplica clases. O capas tradicionales: menos clases, pero el negocio se mezcla con Kafka y HTTP |
+| 10 | La página web es un servicio aparte que no participa en la saga | Se puede ver la saga completa sin añadirle pasos ni eventos, y las credenciales no llegan al navegador | Guarda las sagas en memoria: al reiniciar se olvidan | Que el navegador llame a las API. Tendría las credenciales a la vista y no podría recibir los eventos de Kafka |
+
+Las diez decisiones siguen vigentes a 31 de diciembre de 2026. La última columna las compara con otras opciones habituales: no es un acta de lo que se debatió al tomarlas. La fecha de cada cambio está en el historial de Git.
 
 Cada servicio de la saga organiza su código en tres capas, cuyas dependencias apuntan siempre hacia dentro (`adapter` → `application` → `domain`):
 

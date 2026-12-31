@@ -285,8 +285,8 @@ Una ficha por causa, por orden de severidad. Las líneas se refieren a la versi�
 | Evidencia reproducible y fuentes en conflicto | Búsqueda de ADR y requisitos en todo el repositorio. |
 | Impacto y carácter bloqueante | Se conoce la decisión, no todo su porqué. Bajo en un proyecto de demostración. |
 | Recomendación y criterio de cierre | Decidir si se quieren ADR. Bastaría una columna de alternativas. |
-| Estado y confianza justificada | **NEEDS_DECISION** · Alta |
-| Requisito, brecha, acción y cambio asociados | Requisito todos · Brecha [G-06](DOCUMENTATION_GAP_ANALYSIS.md) · Acción [A-05](DOCUMENTATION_REMEDIATION_PLAN.md) · Cambio ninguno |
+| Estado y confianza justificada | **FIXED** · Alta. El usuario eligió la columna de alternativas en lugar de ADR. Sigue sin haber requisitos con identificador, y se acepta en un proyecto de demostración |
+| Requisito, brecha, acción y cambio asociados | Requisito todos · Brecha [G-06](DOCUMENTATION_GAP_ANALYSIS.md) · Acción [A-05](DOCUMENTATION_REMEDIATION_PLAN.md) · Cambio [C-21](DOCUMENTATION_CHANGELOG.md) |
 
 ## H-023 · Mantenimiento manual
 

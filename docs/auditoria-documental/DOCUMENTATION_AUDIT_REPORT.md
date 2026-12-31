@@ -5,10 +5,10 @@
 **saga-choreography**, 31 de diciembre de 2026. Se ha comprobado si otra persona podría entender, arrancar, operar y mantener el proyecto solo con su documentación.
 
 - **Veredicto: READY FOR DELIVERY.**
-- **Puntuación:** 52,6 antes de corregir (Significant Remediation Required) y **96,5 después (Excellent)**.
-- **Hallazgos:** 24, ninguno crítico. 22 corregidos, uno pendiente y uno aceptado.
+- **Puntuación:** 52,6 antes de corregir (Significant Remediation Required) y **97,8 después (Excellent)**.
+- **Hallazgos:** 24, ninguno crítico. 23 corregidos, ninguno pendiente y uno aceptado.
 - **Lo más grave, ya corregido:** una garantía falsa sobre el vencimiento de las reservas y la falta de una guía para actualizar una base con datos.
-- **Pendiente, sin bloquear:** decidir sobre los ADR.
+- **Pendiente:** nada.
 
 La base era buena: datos, configuración, eventos y estados coincidían con el código. Los fallos venían sobre todo de que la descripción general no se actualizó al añadir la página web.
 
@@ -34,7 +34,7 @@ Los criterios de la puntuación se fijaron después de la revisión, no antes: c
 
 ### Audit Execution Governance
 
-Modalidad con subagentes: sí. Máximo autorizado: 2. Participantes distintos utilizados: 2, ambos de solo lectura y sin delegar. El responsable principal revisó arquitectura, seguridad, operación y trazabilidad, ejecutó todas las pruebas, decidió cada hallazgo e hizo todas las correcciones. En una segunda ronda, el usuario pidió corregir H-011, H-015 y H-020, que exigían tocar código y configuración, en una tercera, la prueba de H-021, y en una cuarta, la automatización de H-023.
+Modalidad con subagentes: sí. Máximo autorizado: 2. Participantes distintos utilizados: 2, ambos de solo lectura y sin delegar. El responsable principal revisó arquitectura, seguridad, operación y trazabilidad, ejecutó todas las pruebas, decidió cada hallazgo e hizo todas las correcciones. En una segunda ronda, el usuario pidió corregir H-011, H-015 y H-020, que exigían tocar código y configuración, en una tercera, la prueba de H-021, en una cuarta, la automatización de H-023, y en una quinta, las alternativas de H-022.
 
 | Momento | Decisión o cambio de autorización | Máximo vigente | Asignación, responsable y alcance | Estado o cancelación | Evidencia recibida |
 |---|---|---|---|---|---|
@@ -66,11 +66,11 @@ Modalidad con subagentes: sí. Máximo autorizado: 2. Participantes distintos ut
 | Consistencia transversal | 15 | 10 criterios. Todos cumplidos | 2 → 10 de 10 | 0 | 20,0 → **100,0** |
 | Cobertura documental | 15 | 13 criterios. Todos cumplidos | 10 → 13 de 13 | 0 | 76,9 → **100,0** |
 | Diagramas | 10 | 14 criterios. Todos cumplidos | 10 → 14 de 14 | 0 | 71,4 → **100,0** |
-| Trazabilidad y decisiones | 10 | 8 criterios. Fallan: Decisiones con alternativas, estado y fecha ([H-022](DOCUMENTATION_FINDINGS.md#h-022--requisitos-y-decisiones-sin-historial)); Requisitos con identificador ([H-022](DOCUMENTATION_FINDINGS.md#h-022--requisitos-y-decisiones-sin-historial)) | 4 → 6 de 8 | 0 | 50,0 → **75,0** |
+| Trazabilidad y decisiones | 10 | 8 criterios. Fallan: Requisitos con identificador ([H-022](DOCUMENTATION_FINDINGS.md#h-022--requisitos-y-decisiones-sin-historial)) | 4 → 7 de 8 | 0 | 50,0 → **87,5** |
 | Calidad editorial | 5 | 6 criterios. Todos cumplidos | 4 → 6 de 6 | 0 | 66,7 → **100,0** |
 | Mantenibilidad | 5 | 5 criterios. Fallan: Un solo lugar por dato ([H-023](DOCUMENTATION_FINDINGS.md#h-023--mantenimiento-manual)) | 3 → 4 de 5 | 0 | 60,0 → **80,0** |
 
-**Global: 52,6 → 96,5** (Excellent). Se calcula con los pesos originales, como suma de cada nota por su peso entre 100. No se ha excluido ningún criterio.
+**Global: 52,6 → 97,8** (Excellent). Se calcula con los pesos originales, como suma de cada nota por su peso entre 100. No se ha excluido ningún criterio.
 
 <details>
 <summary>Exactitud técnica</summary>
@@ -182,7 +182,7 @@ Modalidad con subagentes: sí. Máximo autorizado: 2. Participantes distintos ut
 | Garantía 5 con prueba de extremo a extremo | FAIL | PASS | [H-021](DOCUMENTATION_FINDINGS.md#h-021--garantía-ante-la-caída-de-la-base-de-datos), V-13 |
 | Decisiones con ventajas y costes | PASS | PASS | README 2.5 |
 | Decisiones que coinciden con el código | FAIL | PASS | [H-005](DOCUMENTATION_FINDINGS.md#h-005--la-página-web-no-aparecía-en-la-descripción-de-la-arquitectura) |
-| Decisiones con alternativas, estado y fecha | FAIL | FAIL | [H-022](DOCUMENTATION_FINDINGS.md#h-022--requisitos-y-decisiones-sin-historial) |
+| Decisiones con alternativas, estado y fecha | FAIL | PASS | [H-022](DOCUMENTATION_FINDINGS.md#h-022--requisitos-y-decisiones-sin-historial), README 2.5 e historial de Git |
 | Requisitos con identificador | FAIL | FAIL | [H-022](DOCUMENTATION_FINDINGS.md#h-022--requisitos-y-decisiones-sin-historial) |
 | Funciones del código documentadas | PASS | PASS | matriz de trazabilidad |
 | Reglas de arquitectura verificadas | PASS | PASS | ArchitectureTest en los cuatro servicios |
@@ -224,7 +224,7 @@ Modalidad con subagentes: sí. Máximo autorizado: 2. Participantes distintos ut
 | HIGH | 2 | 2 | 0 | 0 |
 | MEDIUM | 9 | 9 | 0 | 0 |
 | LOW | 10 | 10 | 0 | 0 |
-| INFO | 3 | 1 | 1 | 1 |
+| INFO | 3 | 2 | 0 | 1 |
 
 Detalle en el [registro de hallazgos](DOCUMENTATION_FINDINGS.md).
 
@@ -264,24 +264,24 @@ De los diagramas sin cambios, la versión inglesa se dibujó, pero su inspecció
 
 ## 11. Trazabilidad de requisitos
 
-No hay requisitos escritos. La [matriz](DOCUMENTATION_TRACEABILITY.md) usa diez deducidos y dos funciones sin requisito. Todos tienen implementación, prueba y documentación. Queda una decisión ([H-022](DOCUMENTATION_FINDINGS.md#h-022--requisitos-y-decisiones-sin-historial)).
+No hay requisitos escritos. La [matriz](DOCUMENTATION_TRACEABILITY.md) usa diez deducidos y dos funciones sin requisito. Todos tienen implementación, prueba y documentación. Los requisitos siguen sin identificador propio ([H-022](DOCUMENTATION_FINDINGS.md#h-022--requisitos-y-decisiones-sin-historial)).
 
 ## 12. Evaluación de ADR
 
-No hay ADR. La sección 2.5 del README recoge diez decisiones vigentes, con lo que aportan y lo que cuestan. El motivo se deduce de esa tabla, no de un registro de la época.
+No hay ADR. La sección 2.5 del README recoge diez decisiones vigentes, con lo que aportan, lo que cuestan y sus alternativas. Las alternativas se escribieron después, al cerrar [H-022](DOCUMENTATION_FINDINGS.md#h-022--requisitos-y-decisiones-sin-historial): comparan opciones, no recogen el debate de la época.
 
 | Decisión y estado | Contexto y problema | Alternativas | Motivo acreditado | Consecuencias y riesgos | Evidencia o vacío |
 |---|---|---|---|---|---|
-| D-01 Coreografía | Resumido en 2.5 | Orquestador, nombrada | Columna «Qué aporta» | Columna «Qué cuesta» | Sin fecha ni historial. [H-022](DOCUMENTATION_FINDINGS.md#h-022--requisitos-y-decisiones-sin-historial) |
-| D-02 Inventario decide | Resumido en 2.5 | No constan | Columna «Qué aporta» | Columna «Qué cuesta» | Sin fecha ni historial. [H-022](DOCUMENTATION_FINDINGS.md#h-022--requisitos-y-decisiones-sin-historial) |
-| D-03 *Outbox* con sondeo | Resumido en 2.5 | No constan | Columna «Qué aporta» | Columna «Qué cuesta» | Sin fecha ni historial. [H-022](DOCUMENTATION_FINDINGS.md#h-022--requisitos-y-decisiones-sin-historial) |
-| D-04 Al menos una vez | Resumido en 2.5 | No constan | Columna «Qué aporta» | Columna «Qué cuesta» | Sin fecha ni historial. [H-022](DOCUMENTATION_FINDINGS.md#h-022--requisitos-y-decisiones-sin-historial) |
-| D-05 Bloqueo pesimista | Resumido en 2.5 | No constan | Columna «Qué aporta» | Columna «Qué cuesta» | Sin fecha ni historial. [H-022](DOCUMENTATION_FINDINGS.md#h-022--requisitos-y-decisiones-sin-historial) |
-| D-06 `202` y consulta | Resumido en 2.5 | No constan | Columna «Qué aporta» | Columna «Qué cuesta» | Sin fecha ni historial. [H-022](DOCUMENTATION_FINDINGS.md#h-022--requisitos-y-decisiones-sin-historial) |
-| D-07 Un esquema por servicio | Resumido en 2.5 | No constan | Columna «Qué aporta» | Columna «Qué cuesta» | Sin fecha ni historial. [H-022](DOCUMENTATION_FINDINGS.md#h-022--requisitos-y-decisiones-sin-historial) |
-| D-08 Contratos compartidos | Resumido en 2.5 | No constan | Columna «Qué aporta» | Columna «Qué cuesta» | Sin fecha ni historial. [H-022](DOCUMENTATION_FINDINGS.md#h-022--requisitos-y-decisiones-sin-historial) |
-| D-09 Hexagonal | Resumido en 2.5 | Duplicar entidades, nombrada | Columna «Qué aporta» | Columna «Qué cuesta» | Sin fecha ni historial. [H-022](DOCUMENTATION_FINDINGS.md#h-022--requisitos-y-decisiones-sin-historial) |
-| D-10 Página aparte | Resumido en 2.5 | No constan | Columna «Qué aporta» | Columna «Qué cuesta» | Sin fecha ni historial. [H-022](DOCUMENTATION_FINDINGS.md#h-022--requisitos-y-decisiones-sin-historial) |
+| D-01 Coreografía | Resumido en 2.5 | Orquestador central | Columna «Qué aporta» | Columna «Qué cuesta» | README 2.5. Fechas en Git |
+| D-02 Inventario decide | Resumido en 2.5 | Que decida reservas | Columna «Qué aporta» | Columna «Qué cuesta» | README 2.5. Fechas en Git |
+| D-03 *Outbox* con sondeo | Resumido en 2.5 | Publicar tras guardar, o Debezium | Columna «Qué aporta» | Columna «Qué cuesta» | README 2.5. Fechas en Git |
+| D-04 Al menos una vez | Resumido en 2.5 | Transacciones de Kafka | Columna «Qué aporta» | Columna «Qué cuesta» | README 2.5. Fechas en Git |
+| D-05 Bloqueo pesimista | Resumido en 2.5 | Bloqueo optimista | Columna «Qué aporta» | Columna «Qué cuesta» | README 2.5. Fechas en Git |
+| D-06 `202` y consulta | Resumido en 2.5 | Responder al final | Columna «Qué aporta» | Columna «Qué cuesta» | README 2.5. Fechas en Git |
+| D-07 Un esquema por servicio | Resumido en 2.5 | Una instancia por servicio | Columna «Qué aporta» | Columna «Qué cuesta» | README 2.5. Fechas en Git |
+| D-08 Contratos compartidos | Resumido en 2.5 | Copiar clases, o registro de esquemas | Columna «Qué aporta» | Columna «Qué cuesta» | README 2.5. Fechas en Git |
+| D-09 Hexagonal | Resumido en 2.5 | Hexagonal estricta, o capas | Columna «Qué aporta» | Columna «Qué cuesta» | README 2.5. Fechas en Git |
+| D-10 Página aparte | Resumido en 2.5 | Llamadas desde el navegador | Columna «Qué aporta» | Columna «Qué cuesta» | README 2.5. Fechas en Git |
 
 ## 13. Seguridad y operación
 
@@ -299,11 +299,11 @@ No hay ADR. La sección 2.5 del README recoge diez decisiones vigentes, con lo q
 
 ## 14. Brechas documentales
 
-Siete, seis de ellas cubiertas, incluidas las dos obligatorias. Ver el [análisis de brechas](DOCUMENTATION_GAP_ANALYSIS.md).
+Siete, todas cubiertas. Ver el [análisis de brechas](DOCUMENTATION_GAP_ANALYSIS.md).
 
 ## 15. Correcciones aplicadas
 
-Veinte cambios, en la [bitácora](DOCUMENTATION_CHANGELOG.md): quince de documentación, tres en código y configuración que no alteran el comportamiento, una prueba nueva y la automatización.
+Veintiún cambios, en la [bitácora](DOCUMENTATION_CHANGELOG.md): dieciséis de documentación, tres en código y configuración que no alteran el comportamiento, una prueba nueva y la automatización.
 
 ## 16. Resultados de validación
 
@@ -336,12 +336,12 @@ Ninguna impide el veredicto para el uso previsto.
 
 - Ningún bloqueo.
 - **Aceptado:** fragmentos de un proyecto sin licencia ([H-024](DOCUMENTATION_FINDINGS.md#h-024--fragmentos-de-un-proyecto-sin-licencia)).
-- **Pendiente de decisión:** requisitos y ADR ([H-022](DOCUMENTATION_FINDINGS.md#h-022--requisitos-y-decisiones-sin-historial)).
+- **Aceptado:** no hay requisitos con identificador ni ADR formales ([H-022](DOCUMENTATION_FINDINGS.md#h-022--requisitos-y-decisiones-sin-historial)).
 - **Vigilar:** la comprobación automática compara la estructura y los comandos de los dos README, no su sentido ni si coinciden con el código ([H-023](DOCUMENTATION_FINDINGS.md#h-023--mantenimiento-manual)).
 
 ## 19. Acciones recomendadas
 
-1. Decidir si se quieren ADR.
+Ninguna pendiente. Al tomar una decisión de diseño nueva, añadirla a la tabla 2.5 con su alternativa.
 
 Detalle en el [plan](DOCUMENTATION_REMEDIATION_PLAN.md).
 
@@ -353,6 +353,6 @@ Los criterios esenciales están demostrados: la instalación se reproduce (V-01)
 
 Antes de fusionar, el veredicto era READY WITH CONDITIONS. Su última condición, llevar las correcciones a `main`, se cierra con el commit que incluye este informe.
 
-El único hallazgo abierto ([H-022](DOCUMENTATION_FINDINGS.md#h-022--requisitos-y-decisiones-sin-historial)) es una mejora, no una condición.
+No queda ningún hallazgo abierto.
 
 La auditoría está **completa** para el alcance acordado.

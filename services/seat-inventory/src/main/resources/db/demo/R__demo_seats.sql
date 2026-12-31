@@ -1,23 +1,18 @@
--- Demo seats. Existing seats are never touched, so running it again neither duplicates nor resets them.
-INSERT INTO seat_inventory (theater_id, show_id, seat_number, screen_id, status, current_booking_id, last_updated) VALUES
--- Screen 1: Avengers Endgame (Evening Show)
-('THEATER_PVR_001', 'SHOW_101', 'A1', 'SCREEN_1', 'AVAILABLE', NULL, now()),
-('THEATER_PVR_001', 'SHOW_101', 'A2', 'SCREEN_1', 'AVAILABLE', NULL, now()),
-('THEATER_PVR_001', 'SHOW_101', 'A3', 'SCREEN_1', 'LOCKED', 'BOOK_20251104_001', now()),
-('THEATER_PVR_001', 'SHOW_101', 'A4', 'SCREEN_1', 'RESERVED', 'BOOK_20251104_002', now()),
-('THEATER_PVR_001', 'SHOW_101', 'A5', 'SCREEN_1', 'AVAILABLE', NULL, now()),
-
--- Screen 2: Joker (Night Show)
-('THEATER_PVR_001', 'SHOW_202', 'B1', 'SCREEN_2', 'AVAILABLE', NULL, now()),
-('THEATER_PVR_001', 'SHOW_202', 'B2', 'SCREEN_2', 'AVAILABLE', NULL, now()),
-('THEATER_PVR_001', 'SHOW_202', 'B3', 'SCREEN_2', 'LOCKED', 'BOOK_20251104_003', now()),
-('THEATER_PVR_001', 'SHOW_202', 'B4', 'SCREEN_2', 'AVAILABLE', NULL, now()),
-('THEATER_PVR_001', 'SHOW_202', 'B5', 'SCREEN_2', 'RESERVED', 'BOOK_20251104_004', now()),
-
--- Screen 3: Oppenheimer (Morning Show)
-('THEATER_PVR_002', 'SHOW_303', 'C1', 'SCREEN_3', 'AVAILABLE', NULL, now()),
-('THEATER_PVR_002', 'SHOW_303', 'C2', 'SCREEN_3', 'LOCKED', 'BOOK_20251104_005', now()),
-('THEATER_PVR_002', 'SHOW_303', 'C3', 'SCREEN_3', 'AVAILABLE', NULL, now()),
-('THEATER_PVR_002', 'SHOW_303', 'C4', 'SCREEN_3', 'RESERVED', 'BOOK_20251104_006', now()),
-('THEATER_PVR_002', 'SHOW_303', 'C5', 'SCREEN_3', 'AVAILABLE', NULL, now())
+-- Demo seats: three shows with five seats each. In every show one seat is held and another one is sold.
+-- Existing seats are never touched, so running it again neither duplicates nor resets them.
+WITH demo_show (show_id, seat_row, theater_id, screen_id, held_seat, sold_seat) AS (
+    VALUES ('SHOW_101', 'A', 'THEATER_1', 'SCREEN_1', 3, 4),
+           ('SHOW_202', 'B', 'THEATER_1', 'SCREEN_2', 3, 5),
+           ('SHOW_303', 'C', 'THEATER_2', 'SCREEN_3', 2, 4)
+)
+INSERT INTO seat_inventory (theater_id, show_id, seat_number, screen_id, status, current_booking_id, last_updated)
+SELECT theater_id,
+       show_id,
+       seat_row || seat,
+       screen_id,
+       CASE seat WHEN held_seat THEN 'LOCKED' WHEN sold_seat THEN 'RESERVED' ELSE 'AVAILABLE' END,
+       CASE WHEN seat IN (held_seat, sold_seat) THEN 'DEMO_BOOKING_' || seat_row || seat END,
+       now()
+FROM demo_show CROSS JOIN generate_series(1, 5) AS seat
+ORDER BY show_id, seat
 ON CONFLICT DO NOTHING;

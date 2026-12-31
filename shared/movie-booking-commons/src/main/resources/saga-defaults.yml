@@ -4,7 +4,7 @@ spring:
   config:
     # Local credentials, see .env.example. IntelliJ runs from the root folder and Maven from each module.
     # The last one wins.
-    import: "optional:file:../.env[.properties],optional:file:.env[.properties]"
+    import: "optional:file:../../.env[.properties],optional:file:.env[.properties]"
 
   datasource:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5433}/${DB_NAME:moviebooking}

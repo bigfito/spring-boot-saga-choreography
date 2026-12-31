@@ -16,10 +16,10 @@
 	<description>Movie booking saga (choreography) with Spring Boot and Kafka</description>
 
 	<modules>
-		<module>movie-booking-commons</module>
-		<module>booking-service</module>
-		<module>seat-inventory-service</module>
-		<module>payment-service</module>
+		<module>shared/movie-booking-commons</module>
+		<module>services/booking-service</module>
+		<module>services/seat-inventory-service</module>
+		<module>services/payment-service</module>
 	</modules>
 
 	<properties>

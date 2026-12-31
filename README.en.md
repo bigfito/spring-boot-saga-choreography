@@ -241,19 +241,19 @@ sequenceDiagram
    1. Inventory:
 
       ```bash
-      java -jar seat-inventory-service/target/seat-inventory-service-0.0.1-SNAPSHOT.jar
+      java -jar services/seat-inventory-service/target/seat-inventory-service-0.0.1-SNAPSHOT.jar
       ```
 
    2. Payments:
 
       ```bash
-      java -jar payment-service/target/payment-service-0.0.1-SNAPSHOT.jar
+      java -jar services/payment-service/target/payment-service-0.0.1-SNAPSHOT.jar
       ```
 
    3. Bookings:
 
       ```bash
-      java -jar booking-service/target/booking-service-0.0.1-SNAPSHOT.jar
+      java -jar services/booking-service/target/booking-service-0.0.1-SNAPSHOT.jar
       ```
 
 Flyway creates the schemas and tables on the first start, and loads demo seats.
@@ -1025,7 +1025,7 @@ Each service reads them from the environment or from the `.env` file. The enviro
 | `app.kafka.replication-factor` | `1` | Replicas of each topic; raise it outside local environments |
 
 > [!NOTE]
-> The shared configuration is in [saga-defaults.yml](movie-booking-commons/src/main/resources/saga-defaults.yml). Its values take precedence over the `application.yml` of each service, so change them there or with environment variables.
+> The shared configuration is in [saga-defaults.yml](shared/movie-booking-commons/src/main/resources/saga-defaults.yml). Its values take precedence over the `application.yml` of each service, so change them there or with environment variables.
 
 ---
 

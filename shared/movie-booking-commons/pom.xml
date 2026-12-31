@@ -6,6 +6,7 @@
 		<groupId>com.bigfito</groupId>
 		<artifactId>spring-boot-saga-choreography</artifactId>
 		<version>0.0.1-SNAPSHOT</version>
+		<relativePath>../../pom.xml</relativePath>
 	</parent>
 	<artifactId>movie-booking-commons</artifactId>
 	<name>movie-booking-commons</name>

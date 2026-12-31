@@ -279,7 +279,7 @@ En [4.2.1](#421-endpoints-de-booking-service) hay más escenarios para probar.
 1. Abre la carpeta raíz (la que contiene el `pom.xml` padre) y elige el JDK 25 como SDK del proyecto.
 2. Si no aparecen los cuatro módulos, pulsa *Reload All Maven Projects* en la ventana de Maven.
 3. Ejecuta estas tres clases. El directorio de trabajo debe ser la raíz del proyecto, que es el valor por defecto, para que encuentren `.env`.
-   1. `ReservationServiceApplication`
+   1. `BookingServiceApplication`
    2. `SeatInventoryServiceApplication`
    3. `PaymentServiceApplication`
 

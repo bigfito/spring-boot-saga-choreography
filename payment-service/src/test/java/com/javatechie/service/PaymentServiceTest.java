@@ -21,7 +21,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.Optional;
 
-import static com.javatechie.common.KafkaConfigProperties.PAYMENT_EVENTS_TOPIC;
+import static com.javatechie.config.KafkaConstants.PAYMENT_EVENTS_TOPIC;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;

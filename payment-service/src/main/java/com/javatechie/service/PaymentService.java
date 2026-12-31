@@ -11,7 +11,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import static com.javatechie.common.KafkaConfigProperties.PAYMENT_EVENTS_TOPIC;
+import static com.javatechie.config.KafkaConstants.PAYMENT_EVENTS_TOPIC;
 
 /**
  * Simulated payment gateway. Every operation can be repeated for the same booking without charging or refunding twice.

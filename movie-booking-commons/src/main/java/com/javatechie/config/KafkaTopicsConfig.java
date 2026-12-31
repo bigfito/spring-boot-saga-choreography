@@ -10,10 +10,10 @@ import org.springframework.kafka.core.KafkaAdmin.NewTopics;
 
 import java.util.stream.Stream;
 
-import static com.javatechie.common.KafkaConfigProperties.DEAD_LETTER_SUFFIX;
-import static com.javatechie.common.KafkaConfigProperties.MOVIE_BOOKING_EVENTS_TOPIC;
-import static com.javatechie.common.KafkaConfigProperties.PAYMENT_EVENTS_TOPIC;
-import static com.javatechie.common.KafkaConfigProperties.SEAT_RESERVED_TOPIC;
+import static com.javatechie.config.KafkaConstants.DEAD_LETTER_SUFFIX;
+import static com.javatechie.config.KafkaConstants.MOVIE_BOOKING_EVENTS_TOPIC;
+import static com.javatechie.config.KafkaConstants.PAYMENT_EVENTS_TOPIC;
+import static com.javatechie.config.KafkaConstants.SEAT_RESERVED_TOPIC;
 
 /**
  * Declares every topic of the saga, so any service can start first.

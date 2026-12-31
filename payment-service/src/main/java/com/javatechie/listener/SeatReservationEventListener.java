@@ -9,8 +9,8 @@ import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.messaging.handler.annotation.Payload;
 import org.springframework.stereotype.Component;
 
-import static com.javatechie.common.KafkaConfigProperties.PAYMENT_EVENT_GROUP;
-import static com.javatechie.common.KafkaConfigProperties.SEAT_RESERVED_TOPIC;
+import static com.javatechie.config.KafkaConstants.PAYMENT_EVENT_GROUP;
+import static com.javatechie.config.KafkaConstants.SEAT_RESERVED_TOPIC;
 
 /**
  * Reacts to the seat reservations. Errors are not caught here: the shared Kafka error handler retries the message
@@ -19,7 +19,7 @@ import static com.javatechie.common.KafkaConfigProperties.SEAT_RESERVED_TOPIC;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class SeatReserveEventConsumer {
+public class SeatReservationEventListener {
 
     private final PaymentService paymentService;
 

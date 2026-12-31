@@ -17,7 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 
-import static com.javatechie.common.KafkaConfigProperties.MOVIE_BOOKING_EVENTS_TOPIC;
+import static com.javatechie.config.KafkaConstants.MOVIE_BOOKING_EVENTS_TOPIC;
 
 /**
  * Starts the saga of each booking and applies its outcome.

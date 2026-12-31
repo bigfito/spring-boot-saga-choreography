@@ -17,18 +17,18 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 @ExtendWith(MockitoExtension.class)
-class SeatReserveEventConsumerTest {
+class SeatReservationEventListenerTest {
 
     @Mock
     private PaymentService paymentService;
     @InjectMocks
-    private SeatReserveEventConsumer consumer;
+    private SeatReservationEventListener listener;
 
     @ParameterizedTest
     @EnumSource(names = {"CONFIRMED", "REJECTED"})
     @DisplayName("Ignores the statuses that do not need a payment")
     void ignoresStatusesWithoutPayment(SeatReservationStatus status) {
-        consumer.consume(event(status));
+        listener.consume(event(status));
 
         verifyNoInteractions(paymentService);
     }
@@ -40,7 +40,7 @@ class SeatReserveEventConsumerTest {
         var failure = new IllegalStateException("database error");
         doThrow(failure).when(paymentService).charge(event);
 
-        assertThatThrownBy(() -> consumer.consume(event)).isSameAs(failure);
+        assertThatThrownBy(() -> listener.consume(event)).isSameAs(failure);
     }
 
     private static SeatReservationEvent event(SeatReservationStatus status) {

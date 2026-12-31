@@ -27,7 +27,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
-import static com.javatechie.common.KafkaConfigProperties.SEAT_RESERVED_TOPIC;
+import static com.javatechie.config.KafkaConstants.SEAT_RESERVED_TOPIC;
 import static com.javatechie.events.FailureReason.BOOKING_EXPIRED;
 import static com.javatechie.events.FailureReason.PAYMENT_DECLINED;
 import static com.javatechie.events.FailureReason.SEATS_UNAVAILABLE;

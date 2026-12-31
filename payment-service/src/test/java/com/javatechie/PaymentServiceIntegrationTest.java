@@ -42,10 +42,10 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-import static com.javatechie.common.KafkaConfigProperties.DEAD_LETTER_SUFFIX;
-import static com.javatechie.common.KafkaConfigProperties.PAYMENT_EVENTS_TOPIC;
-import static com.javatechie.common.KafkaConfigProperties.PAYMENT_EVENT_GROUP;
-import static com.javatechie.common.KafkaConfigProperties.SEAT_RESERVED_TOPIC;
+import static com.javatechie.config.KafkaConstants.DEAD_LETTER_SUFFIX;
+import static com.javatechie.config.KafkaConstants.PAYMENT_EVENTS_TOPIC;
+import static com.javatechie.config.KafkaConstants.PAYMENT_EVENT_GROUP;
+import static com.javatechie.config.KafkaConstants.SEAT_RESERVED_TOPIC;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;

@@ -8,8 +8,8 @@ import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.messaging.handler.annotation.Payload;
 import org.springframework.stereotype.Component;
 
-import static com.javatechie.common.KafkaConfigProperties.MOVIE_BOOKING_GROUP;
-import static com.javatechie.common.KafkaConfigProperties.SEAT_RESERVED_TOPIC;
+import static com.javatechie.config.KafkaConstants.MOVIE_BOOKING_GROUP;
+import static com.javatechie.config.KafkaConstants.SEAT_RESERVED_TOPIC;
 
 /**
  * Receives the outcome of each saga. Exceptions are not caught here: the shared error handler retries them or
@@ -17,16 +17,16 @@ import static com.javatechie.common.KafkaConfigProperties.SEAT_RESERVED_TOPIC;
  */
 @Component
 @Slf4j
-public class MovieBookingListener {
+public class SeatReservationEventListener {
 
     private final BookingService bookingService;
 
-    public MovieBookingListener(BookingService bookingService) {
+    public SeatReservationEventListener(BookingService bookingService) {
         this.bookingService = bookingService;
     }
 
     @KafkaListener(topics = SEAT_RESERVED_TOPIC, groupId = MOVIE_BOOKING_GROUP)
-    public void consumeSeatReservationEvents(@Payload @Valid SeatReservationEvent event) {
+    public void consume(@Payload @Valid SeatReservationEvent event) {
         log.debug("Seat reservation event {} received for booking {}", event.status(), event.bookingId());
         bookingService.applySeatReservation(event);
     }

@@ -67,6 +67,7 @@
    - **6.5** [Mensajes en un topic -dlt](#65-mensajes-en-un-topic--dlt)
 7. [Pruebas](#7--pruebas)
 8. [Límites conocidos](#8--límites-conocidos)
+9. [Origen del proyecto](#9--origen-del-proyecto)
 
 ---
 
@@ -1120,3 +1121,9 @@ Solo hace falta tener Docker en marcha: las pruebas de integración crean su pro
 5. 🐘 Los tres servicios comparten instancia y usuario de PostgreSQL. Fuera de local, conviene un usuario por servicio con acceso solo a su esquema.
 6. 🧱 El Kafka local no permite borrar topics: con los datos en una carpeta de Windows, hacerlo detiene el broker y ya no arranca.
 7. 🏠 Kafka y PostgreSQL se ejecutan en local con un solo nodo y sin cifrado.
+
+---
+
+## 9. 🌱 Origen del proyecto
+
+Este proyecto nació como un *fork* de [saga-choreography](https://github.com/Java-Techie-jt/saga-choreography), de Basant Kumar Hota (Java Techie), y desde entonces evoluciona por separado. Sus commits originales se conservan en el historial.

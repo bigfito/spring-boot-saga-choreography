@@ -67,6 +67,7 @@
    - **6.5** [Messages in a -dlt topic](#65-messages-in-a--dlt-topic)
 7. [Tests](#7--tests)
 8. [Known limitations](#8--known-limitations)
+9. [Project origin](#9--project-origin)
 
 ---
 
@@ -1120,3 +1121,9 @@ All you need is Docker running: the integration tests create their own PostgreSQ
 5. 🐘 The three services share a PostgreSQL instance and user. Outside local environments, use one user per service with access only to its own schema.
 6. 🧱 The local Kafka does not allow deleting topics: with the data in a Windows folder, doing so stops the broker and it does not start again.
 7. 🏠 Kafka and PostgreSQL run locally with a single node and without encryption.
+
+---
+
+## 9. 🌱 Project origin
+
+This project started as a fork of [saga-choreography](https://github.com/Java-Techie-jt/saga-choreography), by Basant Kumar Hota (Java Techie), and has evolved separately since then. The original commits are kept in the history.

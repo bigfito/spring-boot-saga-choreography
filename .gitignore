@@ -13,3 +13,6 @@ out/
 
 # Local data of PostgreSQL and Kafka
 /data/
+
+# VS Code
+.vscode/

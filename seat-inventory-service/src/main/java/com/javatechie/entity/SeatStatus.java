@@ -1,4 +1,4 @@
-package com.javatechie.utils.enums;
+package com.javatechie.entity;
 
 public enum SeatStatus {
     AVAILABLE,

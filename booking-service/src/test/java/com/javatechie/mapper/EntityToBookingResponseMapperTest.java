@@ -1,4 +1,4 @@
-package com.javatechie.utils.mapper;
+package com.javatechie.mapper;
 
 import com.javatechie.entity.Booking;
 import com.javatechie.events.FailureReason;

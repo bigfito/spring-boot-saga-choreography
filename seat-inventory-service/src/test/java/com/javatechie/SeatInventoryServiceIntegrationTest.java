@@ -1,6 +1,7 @@
 package com.javatechie;
 
 import com.javatechie.entity.SeatInventory;
+import com.javatechie.entity.SeatStatus;
 import com.javatechie.events.BookingCreatedEvent;
 import com.javatechie.events.BookingPaymentEvent;
 import com.javatechie.events.FailureReason;
@@ -9,7 +10,6 @@ import com.javatechie.events.SeatReservationStatus;
 import com.javatechie.outbox.OutboxRelay;
 import com.javatechie.repository.SeatInventoryRepository;
 import com.javatechie.service.SeatInventoryService;
-import com.javatechie.utils.enums.SeatStatus;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

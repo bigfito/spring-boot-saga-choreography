@@ -1,6 +1,5 @@
 package com.javatechie.entity;
 
-import com.javatechie.utils.enums.SeatStatus;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;

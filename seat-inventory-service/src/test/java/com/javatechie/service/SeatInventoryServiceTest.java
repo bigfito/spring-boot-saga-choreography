@@ -2,6 +2,7 @@ package com.javatechie.service;
 
 import com.javatechie.entity.SeatInventory;
 import com.javatechie.entity.SeatReservation;
+import com.javatechie.entity.SeatStatus;
 import com.javatechie.events.BookingCreatedEvent;
 import com.javatechie.events.BookingPaymentEvent;
 import com.javatechie.events.FailureReason;
@@ -10,7 +11,6 @@ import com.javatechie.events.SeatReservationStatus;
 import com.javatechie.outbox.OutboxPublisher;
 import com.javatechie.repository.SeatInventoryRepository;
 import com.javatechie.repository.SeatReservationRepository;
-import com.javatechie.utils.enums.SeatStatus;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

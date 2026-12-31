@@ -52,6 +52,7 @@
    - **3.4** [From IntelliJ IDEA](#34-from-intellij-idea)
    - **3.5** [Stopping and deleting the data](#35-stopping-and-deleting-the-data)
    - **3.6** [If something does not start](#36-if-something-does-not-start)
+   - **3.7** [Upgrading a database with data](#37-upgrading-a-database-with-data)
 4. [Microservices](#4--microservices)
    - **4.1** [Shared elements](#41-shared-elements)
    - **4.2** [booking-service](#42-booking-service)
@@ -86,7 +87,7 @@ The solution is a **saga**: a chain of local steps in which each service tells t
 3. 💳 Payments tries to charge you.
    1. If the charge is approved, the seat is sold and the booking becomes ![CONFIRMED](docs/images/chip-confirmed.svg).
    2. If it is declined, the seat is released and the booking becomes ![FAILED](docs/images/chip-failed.svg).
-4. ⏰ If anything takes longer than two minutes, the booking expires: the seat is released and any charge is refunded.
+4. ⏰ If the charge takes longer than two minutes, the booking expires: the seat is released and any charge is refunded.
 
 ### 1.2 Choose your reading path
 
@@ -101,6 +102,7 @@ The solution is a **saga**: a chain of local steps in which each service tells t
 |---|---|
 | 🎭 **Choreographed saga** | Several steps in different services with no central director: each one reacts to the events of the others |
 | ↩ **Compensation** | Undoing a step that was already done, such as releasing a seat or refunding a charge |
+| 💺 **Seat** | Place in a show. The web page, in Spanish, calls it *butaca* |
 | 📨 **Topic** | Kafka channel where events of one type are published |
 | 📤 **Outbox** | Table that stores an event before it is sent, so it is not lost if the service crashes |
 | ♻ **Idempotency** | Processing the same event twice has the same result as processing it once |
@@ -113,15 +115,15 @@ The solution is a **saga**: a chain of local steps in which each service tells t
 ### 2.1 Overview
 
 <p align="center">
-  <img src="docs/images/architecture.en.svg" alt="The client calls booking-service over HTTP. The three services communicate through Kafka and each one stores its data in its own PostgreSQL schema" width="100%">
+  <img src="docs/images/architecture.en.svg" alt="The client calls booking-service over HTTP or uses the web page, showcase-service, which calls booking-service and seat-inventory-service and listens to the three topics. The three services of the saga communicate through Kafka and each one stores its data in its own PostgreSQL schema" width="100%">
 </p>
 
 Two rules explain most of the design:
 
-1. **Services never call each other.** They only publish and consume events.
+1. **The three services of the saga never call each other.** They only publish and consume events. The web page does use their APIs, like any other client.
 2. **No service reads another service's tables.** They share the PostgreSQL instance, but each one uses its own schema.
 
-**Colours.** Each service has its own throughout the document, the same as on the [web page](#45-showcase-service): ![booking-service](docs/images/chip-booking.svg) ![seat-inventory-service](docs/images/chip-inventory.svg) ![payment-service](docs/images/chip-payment.svg). Each topic has the colour of the service that publishes to it. Green, amber and red mean that something went well, is waiting or failed.
+**Colors.** Each service has its own throughout the document, the same as on the [web page](#45-showcase-service): ![booking-service](docs/images/chip-booking.svg) ![seat-inventory-service](docs/images/chip-inventory.svg) ![payment-service](docs/images/chip-payment.svg). Each topic has the color of the service that publishes to it. Green, amber and red mean that something went well, is waiting or failed.
 
 ### 2.2 Modules
 
@@ -143,7 +145,7 @@ Two rules explain most of the design:
 | `seat-reserved-topic` | ![seat-inventory-service](docs/images/chip-inventory.svg) | ![booking-service](docs/images/chip-booking.svg) ![payment-service](docs/images/chip-payment.svg) | `SeatReservationEvent` |
 | `payment-events` | ![payment-service](docs/images/chip-payment.svg) | ![seat-inventory-service](docs/images/chip-inventory.svg) | `BookingPaymentEvent` |
 
-The key of every message is the booking code, so the events of one booking arrive in order. Each topic has a companion with the `-dlt` suffix for the messages that could not be processed.
+The key of every message is the booking code, so the events of one booking arrive in order within each topic. `showcase-service` also listens to the three topics to show the saga. Each topic has a companion with the `-dlt` suffix for the messages that could not be processed.
 
 ### 2.4 Saga flow
 
@@ -174,15 +176,18 @@ sequenceDiagram
         end
     else Seats held
         S->>P: LOCKED
-        P->>S: BookingPaymentEvent
-        alt Payment approved
+        alt Payment approved in time
             rect rgba(34, 197, 94, 0.28)
+                P->>S: BookingPaymentEvent approved
                 Note over S: Seats RESERVED
                 S->>B: CONFIRMED
                 Note over B: CONFIRMED
             end
-        else Payment declined or booking expired
+        else Payment declined, or deadline passed with no answer
             rect rgba(239, 68, 68, 0.25)
+                opt Payment declined
+                    P->>S: BookingPaymentEvent declined
+                end
                 Note over S: Seats AVAILABLE
                 S->>B: RELEASED
                 S->>P: RELEASED
@@ -203,22 +208,24 @@ sequenceDiagram
 
 | # | Decision | What it gives | What it costs |
 |:---:|---|---|---|
-| 1 | Choreography instead of an orchestrator | Decoupled services: none of them calls another or knows the whole flow | The flow is spread out: there is no single place to see the state of a saga |
-| 2 | Inventory decides the outcome | A single source of truth: payment and expiry compete for the same locked row and one wins | `seat-inventory-service` is critical: without it no booking moves forward |
+| 1 | Choreography instead of an orchestrator | Decoupled services: none of them calls another or knows the whole flow | The flow is spread out: no service of the saga knows its complete state |
+| 2 | Inventory decides the outcome | A single source of truth: payment and expiry compete for the same locked row and one wins | `seat-inventory-service` is critical: without it no booking moves forward or expires |
 | 3 | Transactional outbox with polling | The data and the event are saved together or not at all, with no extra infrastructure | Up to 500 ms per hop; a successful booking has four |
 | 4 | At-least-once delivery and idempotent consumers | No event is lost and repeating one is safe | Every consumer must keep state to detect duplicates |
 | 5 | Pessimistic seat locks, always in the same order | A seat is never sold twice and bookings do not deadlock each other | Bookings that want the same seats wait for their turn |
 | 6 | `202` response and later lookup | The API answers without waiting for the charge | The client has to poll until the outcome is known |
 | 7 | One schema per service in a single instance | Simple local operation | The instance is a single point of failure, and the services share a user: isolation is a convention |
-| 8 | Event contracts in a shared module | The three services compile against the same classes | An incompatible change requires a coordinated deployment |
+| 8 | Event contracts in a shared module | All the services compile against the same classes | An incompatible change requires a coordinated deployment |
 | 9 | Pragmatic hexagonal architecture, checked with ArchUnit | Domain and use cases isolated from Kafka, HTTP and shared contracts, without duplicating the JPA entities | More classes (ports, commands and dedicated enums) and explicit mapping in the adapters |
-| 10 | The web page is a separate service that only listens | The whole saga can be watched without changing any service, and the credentials never reach the browser | It keeps the sagas in memory: they are forgotten on restart |
+| 10 | The web page is a separate service that takes no part in the saga | The whole saga can be watched without adding steps or events to it, and the credentials never reach the browser | It keeps the sagas in memory: they are forgotten on restart |
 
-Each service organizes its code into three layers whose dependencies always point inward (`adapter` → `application` → `domain`):
+Each service of the saga organizes its code into three layers whose dependencies always point inward (`adapter` → `application` → `domain`):
 
 1. **`domain`**: JPA entities, states and business rules, unaware of events or infrastructure.
 2. **`application`**: use cases, commands and outbound ports (`application.port`).
 3. **`adapter`**: inbound (`in`: HTTP, Kafka listeners and scheduled jobs) and outbound (`out`: Spring Data repositories, outbox publishers and payment gateway) adapters, which never call each other.
+
+`showcase-service` follows the same layout without a database: its domain has no JPA entities and its outbound adapters are HTTP clients, an in-memory store and the simulator. Spring configuration lives in a `config` package where it is needed.
 
 ---
 
@@ -231,7 +238,7 @@ Each service organizes its code into three layers whose dependencies always poin
 3. 🐳 Docker up and running
 
 > [!TIP]
-> The examples use Bash syntax. On Windows, Swagger UI is an easier way to try the API, because PowerShell handles the quotes in `curl` differently. In Git Bash, run `export MSYS_NO_PATHCONV=1` before the commands that contain `/opt/kafka` paths.
+> The examples use Bash syntax. On Windows, Swagger UI is an easier way to try the API, because PowerShell handles the quotes in `curl` differently. In Git Bash, run `export MSYS_NO_PATHCONV=1` before the commands that use container paths, such as `/opt/kafka` or `/tmp`.
 
 ### 3.2 First run
 
@@ -242,15 +249,21 @@ Each service organizes its code into three layers whose dependencies always poin
       cp .env.example .env
       ```
 
-   2. Open `.env` and change both passwords. Git ignores this file.
+   2. Open `.env` and change both passwords. Use only letters, digits, `-` and `_`: Docker and Spring read symbols such as `$`, `#`, `\` or quotes in different ways. Git ignores this file.
 
-2. 🐳 **Start PostgreSQL and Kafka.** The stack is called `saga-choreography-v1`. The first time, PostgreSQL takes about half a minute to be ready.
+2. 🐳 **Start PostgreSQL and Kafka.** The stack is called `saga-choreography-v1`. The command ends when PostgreSQL is ready: about half a minute the first time.
 
    ```bash
-   docker compose up -d
+   docker compose up -d --wait
    ```
 
-3. 🔨 **Build all the modules.**
+   On Linux without Docker Desktop, give Kafka permission on its folder first. Otherwise it stops with `AccessDeniedException`:
+
+   ```bash
+   mkdir -p data/kafka && sudo chown 1000:1000 data/kafka
+   ```
+
+3. 🔨 **Build all the modules.** If the services are running, stop them first: on Windows, a JAR in use cannot be replaced.
 
    ```bash
    mvn clean package -DskipTests
@@ -286,7 +299,7 @@ Flyway creates the schemas and tables on the first start, and loads demo seats. 
 ### 3.3 Your first booking
 
 > [!TIP]
-> If you started the web page, open <http://localhost:9494>, choose a film and watch the saga from the browser. The page is in Spanish. The steps below do the same through the API.
+> If you started the web page, open <http://localhost:9494>, choose a movie and watch the saga from the browser. The page is in Spanish. The steps below do the same through the API.
 
 1. Open Swagger UI: <http://localhost:9191/swagger-ui.html>.
 2. Click **Authorize** and enter the API username and password you set in `.env`.
@@ -298,14 +311,14 @@ Flyway creates the schemas and tables on the first start, and loads demo seats. 
 
 4. Copy the `reservationId` from the response. The status will be ![PENDING](docs/images/chip-pending.svg).
 5. Look it up in `GET /booking-service/bookings/{reservationId}`. Within a few seconds it will become ![CONFIRMED](docs/images/chip-confirmed.svg).
-6. Repeat the same booking: this time it will end as ![FAILED](docs/images/chip-failed.svg) with `SEATS_UNAVAILABLE`, because the seat is already sold.
+6. Repeat the same booking within two minutes: this time it will end as ![FAILED](docs/images/chip-failed.svg) with `SEATS_UNAVAILABLE`, because the seat is already sold.
 
 There are more scenarios to try in [4.2.1](#421-booking-service-endpoints).
 
 ### 3.4 From IntelliJ IDEA
 
 1. Open the root folder (the one with the parent `pom.xml`) and choose JDK 25 as the project SDK.
-2. If the five modules do not show up, click *Reload All Maven Projects* in the Maven window.
+2. If the five modules of [2.2](#22-modules) do not show up, click *Reload All Maven Projects* in the Maven window.
 3. Run these classes. The working directory must be the project root, which is the default, so they can find `.env`.
    1. `BookingServiceApplication`
    2. `SeatInventoryServiceApplication`
@@ -317,7 +330,7 @@ There are more scenarios to try in [4.2.1](#421-booking-service-endpoints).
 
 ### 3.5 Stopping and deleting the data
 
-1. **Stop the stack.** The data is kept in `data/postgres` and `data/kafka`.
+1. **Stop.** Stop each service with Ctrl+C in its terminal, and then the stack. The data is kept in `data/postgres` and `data/kafka`.
 
    ```bash
    docker compose down
@@ -336,8 +349,39 @@ There are more scenarios to try in [4.2.1](#421-booking-service-endpoints).
 | A service cannot connect to PostgreSQL because of the password | It cannot find `.env`, or the password changed after the database was created | Start it from the root of the repository, or start from scratch as in [3.5](#35-stopping-and-deleting-the-data) |
 | `booking-service` fails because of `app.security.password`, or `showcase-service` because of `app.booking-api.password` | `BOOKING_API_PASSWORD` is missing | Add it to `.env` |
 | The web page says "Reservas no contesta" (bookings is not answering) | `booking-service` is stopped or uses other credentials | Start it with the same `.env` |
+| The web page says "Inventario no contesta" (inventory is not answering) | `seat-inventory-service` is stopped, or the demo shows were not loaded | Start it, and keep `db/demo` in `FLYWAY_LOCATIONS` |
+| A port is already in use | Another program uses 5433, 9092, 9191, 9292, 9393 or 9494 | Close it. The PostgreSQL port changes with `DB_PORT`; the Kafka one is fixed in `compose.yaml` |
 | The API answers `401` | Missing or wrong credentials | Use the ones in `.env` |
-| The booking ends as `BOOKING_EXPIRED` | Inventory or payments is not running | Start both |
+| The booking stays `PENDING` for more than two minutes | Inventory is not running: it is the one that applies the deadline | Start it: it will reject the bookings that already expired |
+| The booking ends as `BOOKING_EXPIRED` | Payments is not running, or inventory started after the deadline | Start both and repeat the booking |
+
+Each service writes its log to the terminal where it runs. For PostgreSQL and Kafka, use `docker compose logs`.
+
+### 3.7 Upgrading a database with data
+
+On startup, each service applies the migrations that are missing. There are no migrations back and earlier versions do not work with the new schema, so keep a copy if you care about the data.
+
+1. Stop the services, but not the stack, and save the copy:
+
+   ```bash
+   docker compose exec postgres pg_dump -U moviebooking -d moviebooking -Fc -f /tmp/moviebooking.dump
+   docker compose cp postgres:/tmp/moviebooking.dump data/moviebooking.dump
+   ```
+
+2. Check that `data/moviebooking.dump` exists and is not empty. Without that copy you cannot go back.
+
+3. Build and start the new version of every service. Do not mix versions.
+
+To go back, stop the services, restore the copy and start the previous version. Run the commands one by one and do not continue if the first one fails, because the second one deletes the data:
+
+```bash
+docker compose cp data/moviebooking.dump postgres:/tmp/moviebooking.dump
+docker compose exec postgres psql -U moviebooking -d moviebooking -c "DROP SCHEMA IF EXISTS booking, inventory, payment CASCADE"
+docker compose exec postgres pg_restore -U moviebooking -d moviebooking /tmp/moviebooking.dump
+```
+
+> [!WARNING]
+> Restoring deletes the bookings made after the copy.
 
 ---
 
@@ -386,7 +430,7 @@ The three services use Bean Validation (`spring-boot-starter-validation`) on eve
 
 | Where | What happens if something is not valid |
 |---|---|
-| 🌐 HTTP requests | Answers `400` with the list of fields |
+| 🌐 HTTP requests | `booking-service` answers `400` with the list of fields |
 | 📨 Kafka events | They are not retried: they go to the `-dlt` topic and change nothing |
 | 💾 Entities, before saving | The transaction is rolled back |
 | 🔧 Configuration | The service does not start |
@@ -404,7 +448,7 @@ To expose more endpoints, change `management.endpoints.web.exposure.include`.
 
 ![booking-service](docs/images/chip-booking.svg) **Port** 9191 · **Schema** `booking`
 
-🎫 The only service with a business API: it receives the bookings, starts the saga and stores its outcome.
+🎫 The entry point of the saga: it receives the bookings, starts the saga and stores its outcome. It is the only one that accepts bookings.
 
 #### 4.2.1 booking-service endpoints
 
@@ -451,15 +495,16 @@ It answers ![200](docs/images/chip-http-200.svg) *OK*:
 
 **🚨 Errors**
 
-They follow the *Problem Details* format (RFC 9457), with an `errorCode` property. The exception is 401, which has no body.
+They follow the *Problem Details* format (RFC 9457), with an `errorCode` property. The exception is 401, which uses the error format of Spring Boot, without `errorCode`. Validation messages follow the language of the `Accept-Language` header.
 
 | Code | `errorCode` | Cause |
 |:---:|---|---|
 | ![400](docs/images/chip-http-400.svg) | `VALIDATION_FAILED` | A field breaks its rules, or `reservationId` is not a UUID. `errors` says which ones |
-| ![400](docs/images/chip-http-400.svg) | `MALFORMED_REQUEST` | The body is missing, is not valid JSON or does not include `amount` |
+| ![400](docs/images/chip-http-400.svg) | `MALFORMED_REQUEST` | The body is missing or is not valid JSON, or `amount` is missing or is not a number |
 | ![401](docs/images/chip-http-401.svg) | n/a | Missing or wrong credentials |
 | ![404](docs/images/chip-http-404.svg) | `BOOKING_NOT_FOUND` | The booking does not exist |
 | ![405](docs/images/chip-http-405.svg) | `METHOD_NOT_ALLOWED` | The path does not support that method |
+| Others | The name of the HTTP status | The ones Spring detects, such as `UNSUPPORTED_MEDIA_TYPE` (415) without `Content-Type: application/json` |
 | ![500](docs/images/chip-http-500.svg) | `INTERNAL_ERROR` | Unexpected failure: the details are in the log |
 
 ```json
@@ -470,7 +515,7 @@ They follow the *Problem Details* format (RFC 9457), with an `errorCode` propert
 
 | Scenario | Show | Seat | Amount | Result |
 |---|---|:---:|:---:|---|
-| ✅ Successful booking | `SHOW_202` | `B1` | 1000 | ![CONFIRMED](docs/images/chip-confirmed.svg) |
+| ✅ Successful booking | `SHOW_202` | `B2` | 1000 | ![CONFIRMED](docs/images/chip-confirmed.svg) |
 | 💸 Payment declined (the limit is 2000) | `SHOW_101` | `A5` | 5000 | ![FAILED](docs/images/chip-failed.svg) `PAYMENT_DECLINED` |
 | 🚫 Seat already taken | `SHOW_101` | `A4` | 1000 | ![FAILED](docs/images/chip-failed.svg) `SEATS_UNAVAILABLE` |
 | ❓ Seat that does not exist | `SHOW_101` | `Z9` | 1000 | ![FAILED](docs/images/chip-failed.svg) `SEATS_UNAVAILABLE` |
@@ -564,15 +609,17 @@ sequenceDiagram
     alt Invalid event
         B->>K: Moves it to seat-reserved-topic-dlt
     else Valid event
-        B->>D: Searches for the booking
-        alt Not found or no longer PENDING
-            Note over B: Ignores the event
-        else LOCKED
-            Note over B: Stays PENDING, waiting for the payment
-        else CONFIRMED
-            B->>D: Status CONFIRMED
-        else REJECTED or RELEASED
-            B->>D: Status FAILED with its reason
+        alt LOCKED
+            Note over B: Does nothing, the payment is pending
+        else CONFIRMED, REJECTED or RELEASED
+            B->>D: Searches for the booking
+            alt Not found or no longer PENDING
+                Note over B: Ignores the event
+            else CONFIRMED
+                B->>D: Status CONFIRMED
+            else REJECTED or RELEASED
+                B->>D: Status FAILED with its reason
+            end
         end
     end
 ```
@@ -667,7 +714,7 @@ erDiagram
 
 ![seat-inventory-service](docs/images/chip-inventory.svg) **Port** 9292 · **Schema** `inventory`
 
-💺 It holds, sells and releases seats, and decides the outcome of the saga. Seats only change through Kafka events: its API is read-only.
+💺 It holds, sells and releases seats, and decides the outcome of the saga. Seats change through Kafka events, when a booking expires and when the demo is replenished. Its API is read-only.
 
 #### 4.3.1 seat-inventory-service endpoints
 
@@ -699,7 +746,7 @@ The response has every seat of the show. This example is shortened:
 
 1. It does not say which booking holds each seat.
 2. It is a snapshot: an `AVAILABLE` seat can be taken right after. The saga decides, when it holds the seat.
-3. If the show does not exist it answers `404`, with `SHOW_NOT_FOUND` in `errorCode`.
+3. If the show does not exist or has no seats it answers `404`, with `SHOW_NOT_FOUND` in `errorCode`.
 
 #### 4.3.2 seat-inventory-service events
 
@@ -730,7 +777,7 @@ The response has every seat of the show. This example is shortened:
    | `paymentCompleted` | ✅ | `true` if charged, `false` if declined |
    | `amount` | ✅ | Greater than 0 |
 
-3. **Configuration:** both `app.kafka` properties must be greater than 0.
+3. **Configuration:** both `app.kafka` properties must be greater than 0. The `app.demo-seats` ones are required, although the list of shows can be empty.
 
 4. **`Seat` and `SeatReservation` entities:** before saving, they check the required fields and the column lengths. `SeatReservation` also requires an amount greater than 0.
 
@@ -1087,22 +1134,22 @@ erDiagram
 
 ![showcase-service](docs/images/chip-showcase.svg) **Port** 9494 · **No database**
 
-🎨 Web page where a visitor books a seat and watches the saga step by step. It is built with Thymeleaf templates and a small script that only sets the pace. The page is in Spanish, and its design is explained (also in Spanish) in [mockups](mockups/README.md).
+🎨 Web page where a visitor books a seat and watches the saga step by step. It is built with Thymeleaf templates and a small script that only sets the pace. The page is in Spanish, and its original design is explained (also in Spanish) in [mockups](mockups/README.md).
 
 #### 4.5.1 showcase-service endpoints
 
 | Method | Path | Purpose |
 |:---:|---|---|
-| ![GET](docs/images/chip-get.svg) | `/` | Films |
+| ![GET](docs/images/chip-get.svg) | `/` | Movies |
 | ![GET](docs/images/chip-get.svg) | `/shows/{showId}` | Seats and choice of ending (`?ending=SUCCESS`, `DECLINED`, `TAKEN` or `OUTAGE`) |
 | ![POST](docs/images/chip-post.svg) | `/bookings` | Requests the booking and redirects to its saga |
 | ![GET](docs/images/chip-get.svg) | `/bookings/{bookingId}` | The saga. Without JavaScript, its links move through it (`?step=2`) |
 | ![GET](docs/images/chip-get.svg) | `/bookings/{bookingId}/steps/{step}` | HTML fragment of one step |
 | ![GET](docs/images/chip-get.svg) | `/bookings/{bookingId}/events` | Tells the browser about each new step (Server-Sent Events) |
-| ![GET](docs/images/chip-get.svg) | `/bookings/{bookingId}/result` | Outcome and what each service stored |
+| ![GET](docs/images/chip-get.svg) | `/bookings/{bookingId}/result` | Outcome and what each service stored. While the saga is running, it redirects to it |
 | ![GET](docs/images/chip-get.svg) | `/actuator/health`, `/actuator/info` | Health and version of the service |
 
-All of them are public.
+All of them are public. An unknown show or booking answers `404`, invalid seats `400` and a stopped service `503`, always with an error page.
 
 #### 4.5.2 How it shows the saga
 
@@ -1118,11 +1165,13 @@ sequenceDiagram
         participant B as 🎫 booking-service
     end
     participant K as 📨 Kafka
-    V->>W: Chooses a film
+    V->>W: Chooses a movie
     W->>S: GET /seat-inventory-service/shows/{showId}/seats
     S-->>W: Status of each seat
     W-->>V: Seat map
     V->>W: Books some seats
+    W->>S: Checks that they exist
+    S-->>W: Status of each seat
     W->>B: POST /booking-service/bookSeat, with credentials and price
     B-->>W: 202 and booking code
     W-->>V: Page of the saga
@@ -1135,13 +1184,13 @@ sequenceDiagram
     W-->>V: Last step
 ```
 
-1. **It only listens.** It publishes nothing to Kafka and the other services do not know it exists. If it cannot read an event, it logs it and moves on: it does not send it to the `-dlt` topics.
+1. **It takes no part in the saga.** It uses the APIs of the other services and listens to the events, but it publishes nothing to Kafka, and they do not know it exists. If it cannot read an event, it logs it and moves on: it does not send it to the `-dlt` topics.
 2. **One Kafka group per instance** (`showcase-` and a random identifier), because each one needs every event. It starts at the latest ones: it does not show bookings made before it started.
 3. **The last step is looked up**, because `booking-service` publishes no event when it closes the booking.
 4. **In slow motion.** The real saga takes a few seconds. The page shows the real events at one step every 2.6 seconds, and can be paused or moved by hand.
-5. **The server sets the price**: 1000 credits per seat. The browser only sends the show and the seats, which are checked.
-6. **The seats are the ones in the inventory.** They are read when each page is opened, so two visitors can choose the same one: the saga decides who gets it. The film titles belong to `showcase-service`.
-7. **Without the inventory**, the list of films is shown without the number of free seats. The seat map and the booking answer `503`.
+5. **The server sets the price**: 1000 credits per seat. The browser only sends the show and the seats, which are checked, and whether the simulated ending was chosen.
+6. **The seats are the ones in the inventory.** They are read when each page is opened, so two visitors can choose the same one: the saga decides who gets it. The movie titles belong to `showcase-service`.
+7. **Without the inventory**, the list of movies is shown without the number of free seats. The seat map and the booking answer `503`.
 
 #### 4.5.3 The four endings
 
@@ -1176,14 +1225,14 @@ Each service reads them from the environment or from the `.env` file. The enviro
 | `DB_NAME` | `moviebooking` | Database |
 | `DB_USERNAME` | `moviebooking` | PostgreSQL user |
 | `KAFKA_BOOTSTRAP_SERVERS` | `localhost:9092` | Kafka brokers |
-| `FLYWAY_LOCATIONS` | `classpath:db/migration,classpath:db/demo` | Remove `db/demo` to skip the demo seats; it does not delete the ones already loaded |
+| `FLYWAY_LOCATIONS` | `classpath:db/migration,classpath:db/demo` | Remove `db/demo` to skip the demo seats; it does not delete the ones already loaded. The web page needs those three shows |
 | `DEMO_SHOW_IDS` | `SHOW_101,SHOW_202,SHOW_303` | Shows whose sold seats become free again. If it is empty, none are replenished |
 
 ### 5.2 Application properties
 
 | Property | Default | Purpose |
 |---|:---:|---|
-| `app.booking.expiration` | `2m` | Deadline of the saga: the seats are released after it |
+| `app.booking.expiration` | `2m` | Deadline of the saga: the seats are released after it. The texts and the simulated ending of the web page always say two minutes |
 | `app.reservation.expiry-check-interval` | `5s` | How often expired reservations are searched for |
 | `app.demo-seats.sold-for` | `2m` | How long a demo seat stays sold |
 | `app.demo-seats.check-interval` | `10s` | How often demo seats to replenish are searched for |
@@ -1195,7 +1244,7 @@ Each service reads them from the environment or from the `.env` file. The enviro
 | `app.showcase.outcome-check-interval` | `500ms` | How often the web page looks up the outcome of a saga |
 
 > [!NOTE]
-> `showcase-service` keeps all its configuration in its own `application.yml`. The shared configuration of the others is in [saga-defaults.yml](shared/movie-booking-commons/src/main/resources/saga-defaults.yml). Its values take precedence over the `application.yml` of each service, so change them there or with environment variables.
+> `showcase-service` keeps all its configuration in its own `application.yml`. The shared configuration of the others is in [saga-defaults.yml](shared/movie-booking-commons/src/main/resources/saga-defaults.yml). Its values take precedence over the `application.yml` of each service, so change them there or with environment variables. Change `app.kafka` in both files: every service declares the topics, and the first one to start sets their replicas.
 
 ---
 
@@ -1208,7 +1257,7 @@ Each service reads them from the environment or from the `.env` file. The enviro
 | 1 | 💥 The service crashes between saving to the database and publishing to Kafka | Transactional outbox: the event is saved in the same transaction as the change, and a process sends it later |
 | 2 | 👯 Kafka delivers a message twice | Consumers are idempotent: each service keeps the state of every booking and ignores duplicates |
 | 3 | 🏁 Two people ask for the same seat at the same time | Row locks in PostgreSQL and a unique constraint per show and seat |
-| 4 | ⏰ A service does not respond and the saga is left halfway | The booking expires: the seats are released and any charge is refunded |
+| 4 | ⏰ Payments does not respond and the saga is left halfway | The booking expires: the seats are released and any charge is refunded. If inventory is the one that does not respond, see [8](#8--known-limitations) |
 | 5 | 🔌 The database is not available | The consumer retries until it is back, without losing the message or its order |
 | 6 | 🧨 A message cannot be read, is not valid or cannot be processed | It goes to the `-dlt` topic and the partition keeps moving |
 
@@ -1224,7 +1273,7 @@ The first case stops the partition on purpose: moving on to the next message wou
 
 ### 6.3 Concurrency and scaling
 
-1. **Consumers.** Each service has its own Kafka group and each topic has three partitions, so more than three instances per service do not add parallelism.
+1. **Consumers.** Each service of the saga has its own Kafka group (`movie-booking-group`, `seat-event-group` and `payment-event-group`) and each topic has three partitions, so more than three instances per service do not add parallelism. Do not rename a group: Kafka would deliver every stored event to it again.
 2. **Outbox.** In each service only one instance sends at a time, thanks to a PostgreSQL advisory lock. This preserves the order and limits the throughput: up to 100 events per cycle, one after another.
 3. **Seats.** They are always locked in `id` order, which prevents deadlocks.
 4. **Expiry.** Several instances can run the process at once: it uses `FOR UPDATE SKIP LOCKED` and batches of 50 reservations.
@@ -1233,7 +1282,21 @@ The first case stops the partition on purpose: moving on to the next message wou
 
 ### 6.4 Events that do not fit in Kafka
 
-An outbox event that can never be sent (because of its size, for example) does not block the others: it is logged at `ERROR` level and stays in the service's `outbox_event` table with the date in `failed_at`.
+An outbox event that can never be sent (because of its size, for example) does not block the others: it is logged at `ERROR` level and stays in the service's `outbox_event` table with the date in `failed_at`. Its saga is left halfway until it is sent.
+
+1. **Find it** in the schema of the service: `booking`, `inventory` or `payment`.
+
+   ```bash
+   docker compose exec postgres psql -U moviebooking -d moviebooking -c "SELECT id, topic, message_key, failed_at FROM booking.outbox_event WHERE failed_at IS NOT NULL"
+   ```
+
+2. **Fix the cause.** The log of the service explains it, with the same `id`.
+
+3. **Send it again** by removing the date. Replace `ID` with its own:
+
+   ```bash
+   docker compose exec postgres psql -U moviebooking -d moviebooking -c "UPDATE booking.outbox_event SET failed_at = NULL WHERE id = ID"
+   ```
 
 ### 6.5 Messages in a -dlt topic
 
@@ -1246,11 +1309,12 @@ An outbox event that can never be sent (because of its size, for example) does n
 | `payment-events-dlt` | any | When the booking expires, the seats are released and the charge is refunded |
 | `seat-reserved-topic-dlt` | ![LOCKED](docs/images/chip-locked.svg) | When the booking expires, the seats are released, with no charge |
 | `seat-reserved-topic-dlt` | ![CONFIRMED](docs/images/chip-confirmed.svg) | The booking stays `PENDING` although it is charged and its seats are sold |
+| `seat-reserved-topic-dlt` | ![REJECTED](docs/images/chip-rejected.svg) | The booking stays `PENDING`, with no seats and no charge |
 | `seat-reserved-topic-dlt` | ![RELEASED](docs/images/chip-released.svg) | The refund is missing, or the booking stays `PENDING` |
 
 To recover a message:
 
-1. **Look at it**, with its key and its headers, which include the error:
+1. **Look at it**, with its key and its headers, which include the error. Leave with Ctrl+C:
 
    ```bash
    docker compose exec kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic seat-reserved-topic-dlt --from-beginning --formatter-property print.key=true --formatter-property print.headers=true
@@ -1264,7 +1328,7 @@ To recover a message:
    docker compose exec kafka /opt/kafka/bin/kafka-console-producer.sh --bootstrap-server localhost:9092 --topic seat-reserved-topic --reader-property parse.headers=true --reader-property parse.key=true --reader-property "headers.delimiter=|" --reader-property "key.separator=|"
    ```
 
-4. **Type the message on one line**, with the original `__TypeId__` header, key and content. Without that header it cannot be read:
+4. **Type the message on one line**, with the original `__TypeId__` header, key and content. Without that header it cannot be read. Press Enter to send it and leave with Ctrl+C:
 
    ```text
    __TypeId__:com.bigfito.events.SeatReservationEvent|BOOKING_CODE|{"bookingId":"BOOKING_CODE","status":"RELEASED","amount":1000,"reason":"BOOKING_EXPIRED"}
@@ -1280,7 +1344,7 @@ Repeating a message is safe: the services that already processed it ignore it.
 mvn verify
 ```
 
-All you need is Docker running: the integration tests create their own PostgreSQL and Kafka with Testcontainers.
+All you need is Docker running: the integration tests create their own PostgreSQL and Kafka with Testcontainers. Stop the services you started from their JARs first.
 
 ---
 
@@ -1295,6 +1359,7 @@ All you need is Docker running: the integration tests create their own PostgreSQ
 7. 🏠 Kafka and PostgreSQL run locally with a single node and without encryption.
 8. 🎨 The seat map does not update by itself: it shows the seats as they were when the page was opened. If someone takes a free seat in the meantime, or a sold one is replenished, the saga ends differently from what was chosen.
 9. 🌐 The web page does not limit how many bookings a visitor makes. Add a limit before publishing it on the Internet.
+10. ⏰ `seat-inventory-service` applies the deadline of a booking. If it is stopped, new bookings stay `PENDING` until it is back and rejects them as expired.
 
 ---
 

@@ -1,8 +1,10 @@
-# Cine Tres Tintas: propuesta de frontend
+# Cine Tres Tintas: diseño original del frontend
+
+> **Estado:** este diseño se aprobó y ya está construido en [services/showcase](../services/showcase). Para usar la página real, sigue la [primera ejecución](../README.md#32-primera-ejecución) y abre <http://localhost:9494>. Aquí se conserva la propuesta original: sus capturas y su prototipo usan datos simulados.
 
 Propuesta de diseño para que cualquiera compre una entrada desde el navegador y vea cómo tres servicios se coordinan con una saga coreografiada.
 
-**Para verla:** abre [index.html](index.html) en el navegador. Es un prototipo navegable con datos simulados: no llama a los servicios ni necesita instalar nada. Las tipografías se cargan de Google Fonts; sin conexión se usan las del sistema.
+**Para ver el prototipo:** abre [index.html](index.html) en el navegador. Es un prototipo navegable con datos simulados: no llama a los servicios ni necesita instalar nada. Las tipografías se cargan de Google Fonts; sin conexión se usan las del sistema.
 
 ## 1. La idea
 
@@ -91,7 +93,7 @@ Los estados, eventos, topics, butacas y el límite de 2000 son los del proyecto.
 
 Los diagramas y las etiquetas del [README principal](../README.md) usan estos mismos colores para identificar cada servicio. Los estados conservan verde, ámbar y rojo.
 
-## 5. Qué falta en el backend
+## 5. Qué faltaba en el backend
 
 > **Estado:** los cinco puntos están resueltos. [services/showcase](../services/showcase) lleva este diseño a plantillas de Thymeleaf y [services/seat-inventory](../services/seat-inventory) permite consultar las butacas y repone las de demostración. Las dos decisiones se tomaron como se proponía. El texto siguiente es la propuesta original.
 

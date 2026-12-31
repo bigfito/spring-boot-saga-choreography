@@ -12,6 +12,7 @@ import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.clients.producer.ProducerConfig;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.apache.kafka.common.serialization.StringSerializer;
+import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -169,6 +170,32 @@ class BookingServiceIntegrationTest {
                 .expectStatus().isOk()
                 .expectBody().jsonPath("$.components.securitySchemes.basicAuth.scheme").isEqualTo("basic");
         client.get().uri("/booking-service/bookings/any").exchange().expectStatus().isUnauthorized();
+    }
+
+    @Test
+    @DisplayName("The API documentation declares the errors and the required fields")
+    void documentationDeclaresErrorsAndRequiredFields() {
+        String book = "$.paths['/booking-service/bookSeat'].post.responses";
+        String find = "$.paths['/booking-service/bookings/{reservationId}'].get.responses";
+        String errorSchema = ".content['application/problem+json'].schema.$ref";
+        String apiError = "#/components/schemas/ApiError";
+        client.get().uri("/v3/api-docs").exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath(book + ".keys()").value(codes -> assertThat(codes)
+                        .asInstanceOf(InstanceOfAssertFactories.collection(String.class))
+                        .containsExactlyInAnyOrder("202", "400", "401", "500"))
+                .jsonPath(find + ".keys()").value(codes -> assertThat(codes)
+                        .asInstanceOf(InstanceOfAssertFactories.collection(String.class))
+                        .containsExactlyInAnyOrder("200", "400", "401", "404", "500"))
+                .jsonPath(book + "['400']" + errorSchema).isEqualTo(apiError)
+                .jsonPath(find + "['404']" + errorSchema).isEqualTo(apiError)
+                .jsonPath(book + "['202'].content").exists()
+                .jsonPath(find + "['200'].content").exists()
+                .jsonPath(book + "['401'].content").doesNotExist()
+                .jsonPath("$.components.schemas.BookingRequest.required").value(fields -> assertThat(fields)
+                        .asInstanceOf(InstanceOfAssertFactories.collection(String.class))
+                        .containsExactlyInAnyOrder("showId", "seatIds", "userId", "amount"));
     }
 
     private String createBooking() {

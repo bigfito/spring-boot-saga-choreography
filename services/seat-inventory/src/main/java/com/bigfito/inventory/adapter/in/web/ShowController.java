@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Read-only API: the seats only change through the events of the saga.
+ * Read-only API: the seats change through the events of the saga and the scheduled jobs, never from here.
  */
 @RestController
 @RequestMapping("/seat-inventory-service/shows")

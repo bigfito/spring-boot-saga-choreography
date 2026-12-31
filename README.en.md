@@ -121,6 +121,8 @@ Two rules explain most of the design:
 1. **Services never call each other.** They only publish and consume events.
 2. **No service reads another service's tables.** They share the PostgreSQL instance, but each one uses its own schema.
 
+**Colours.** Each service has its own throughout the document, the same as on the [web page](#45-showcase-service): ![booking-service](docs/images/chip-booking.svg) ![seat-inventory-service](docs/images/chip-inventory.svg) ![payment-service](docs/images/chip-payment.svg). Each topic has the colour of the service that publishes to it. Green, amber and red mean that something went well, is waiting or failed.
+
 ### 2.2 Modules
 
 | Module | Port | Responsibility | Schema |
@@ -148,18 +150,25 @@ The key of every message is the booking code, so the events of one booking arriv
 Overview of the three services. Green marks the successful path; red marks the ones that end without a booking.
 
 ```mermaid
+%%{init: {'themeVariables': {'noteBkgColor': '#e9eef7', 'noteTextColor': '#0b1457', 'noteBorderColor': '#a9b4d6'}}}%%
 sequenceDiagram
     autonumber
     actor C as 👤 Client
-    participant B as 🎫 booking-service
-    participant S as 💺 seat-inventory-service
-    participant P as 💳 payment-service
+    box rgba(0, 160, 220, 0.12)
+        participant B as 🎫 booking-service
+    end
+    box rgba(228, 24, 110, 0.08)
+        participant S as 💺 seat-inventory-service
+    end
+    box rgba(255, 208, 0, 0.13)
+        participant P as 💳 payment-service
+    end
 
     C->>B: POST /booking-service/bookSeat
     B-->>C: 202 PENDING
     B->>S: BookingCreatedEvent
     alt Seats not available or booking expired
-        rect rgba(239, 68, 68, 0.15)
+        rect rgba(239, 68, 68, 0.25)
             S->>B: REJECTED
             Note over B: FAILED
         end
@@ -167,13 +176,13 @@ sequenceDiagram
         S->>P: LOCKED
         P->>S: BookingPaymentEvent
         alt Payment approved
-            rect rgba(34, 197, 94, 0.18)
+            rect rgba(34, 197, 94, 0.28)
                 Note over S: Seats RESERVED
                 S->>B: CONFIRMED
                 Note over B: CONFIRMED
             end
         else Payment declined or booking expired
-            rect rgba(239, 68, 68, 0.15)
+            rect rgba(239, 68, 68, 0.25)
                 Note over S: Seats AVAILABLE
                 S->>B: RELEASED
                 S->>P: RELEASED
@@ -506,10 +515,13 @@ They follow the *Problem Details* format (RFC 9457), with an `errorCode` propert
 **Create and look up a booking**
 
 ```mermaid
+%%{init: {'themeVariables': {'noteBkgColor': '#e9eef7', 'noteTextColor': '#0b1457', 'noteBorderColor': '#a9b4d6'}}}%%
 sequenceDiagram
     autonumber
     actor C as 👤 Client
-    participant B as 🎫 booking-service
+    box rgba(0, 160, 220, 0.12)
+        participant B as 🎫 booking-service
+    end
     participant D as 🐘 booking schema
     participant K as 📨 Kafka
 
@@ -539,10 +551,13 @@ sequenceDiagram
 **Receive the outcome of the saga**
 
 ```mermaid
+%%{init: {'themeVariables': {'noteBkgColor': '#e9eef7', 'noteTextColor': '#0b1457', 'noteBorderColor': '#a9b4d6'}}}%%
 sequenceDiagram
     autonumber
     participant K as 📨 Kafka
-    participant B as 🎫 booking-service
+    box rgba(0, 160, 220, 0.12)
+        participant B as 🎫 booking-service
+    end
     participant D as 🐘 booking schema
 
     K->>B: SeatReservationEvent
@@ -726,10 +741,13 @@ The response has every seat of the show. This example is shortened:
 **Hold the seats**
 
 ```mermaid
+%%{init: {'themeVariables': {'noteBkgColor': '#e9eef7', 'noteTextColor': '#0b1457', 'noteBorderColor': '#a9b4d6'}}}%%
 sequenceDiagram
     autonumber
     participant K as 📨 Kafka
-    participant S as 💺 seat-inventory-service
+    box rgba(228, 24, 110, 0.08)
+        participant S as 💺 seat-inventory-service
+    end
     participant D as 🐘 inventory schema
 
     K->>S: BookingCreatedEvent
@@ -756,10 +774,13 @@ sequenceDiagram
 **Close the booking, by payment or by expiry**
 
 ```mermaid
+%%{init: {'themeVariables': {'noteBkgColor': '#e9eef7', 'noteTextColor': '#0b1457', 'noteBorderColor': '#a9b4d6'}}}%%
 sequenceDiagram
     autonumber
     participant K as 📨 Kafka
-    participant S as 💺 seat-inventory-service
+    box rgba(228, 24, 110, 0.08)
+        participant S as 💺 seat-inventory-service
+    end
     participant D as 🐘 inventory schema
 
     K->>S: BookingPaymentEvent
@@ -946,10 +967,13 @@ curl http://localhost:9393/actuator/health
 **Charge and refund**
 
 ```mermaid
+%%{init: {'themeVariables': {'noteBkgColor': '#e9eef7', 'noteTextColor': '#0b1457', 'noteBorderColor': '#a9b4d6'}}}%%
 sequenceDiagram
     autonumber
     participant K as 📨 Kafka
-    participant P as 💳 payment-service
+    box rgba(255, 208, 0, 0.13)
+        participant P as 💳 payment-service
+    end
     participant D as 🐘 payment schema
 
     K->>P: SeatReservationEvent
@@ -1072,8 +1096,12 @@ sequenceDiagram
     autonumber
     actor V as 🧑 Visitor
     participant W as 🎨 showcase-service
-    participant S as 💺 seat-inventory-service
-    participant B as 🎫 booking-service
+    box rgba(228, 24, 110, 0.08)
+        participant S as 💺 seat-inventory-service
+    end
+    box rgba(0, 160, 220, 0.12)
+        participant B as 🎫 booking-service
+    end
     participant K as 📨 Kafka
     V->>W: Chooses a film
     W->>S: GET /seat-inventory-service/shows/{showId}/seats

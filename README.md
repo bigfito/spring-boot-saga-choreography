@@ -121,6 +121,8 @@ Dos reglas explican casi todo el diseño:
 1. **Los servicios nunca se llaman entre sí.** Solo publican y consumen eventos.
 2. **Ningún servicio lee las tablas de otro.** Comparten la instancia de PostgreSQL, pero cada uno usa su esquema.
 
+**Colores.** Cada servicio tiene el suyo en todo el documento, el mismo que en la [página web](#45-showcase-service): ![booking-service](docs/images/chip-booking.svg) ![seat-inventory-service](docs/images/chip-inventory.svg) ![payment-service](docs/images/chip-payment.svg). Cada topic lleva el color del servicio que publica en él. El verde, el ámbar y el rojo indican si algo va bien, está en espera o falla.
+
 ### 2.2 Módulos
 
 | Módulo | Puerto | Responsabilidad | Esquema |
@@ -148,18 +150,25 @@ La clave de cada mensaje es el código de la reserva, así que los eventos de un
 Vista general de los tres servicios. En verde, el camino correcto; en rojo, los que terminan sin reserva.
 
 ```mermaid
+%%{init: {'themeVariables': {'noteBkgColor': '#e9eef7', 'noteTextColor': '#0b1457', 'noteBorderColor': '#a9b4d6'}}}%%
 sequenceDiagram
     autonumber
     actor C as 👤 Cliente
-    participant B as 🎫 booking-service
-    participant S as 💺 seat-inventory-service
-    participant P as 💳 payment-service
+    box rgba(0, 160, 220, 0.12)
+        participant B as 🎫 booking-service
+    end
+    box rgba(228, 24, 110, 0.08)
+        participant S as 💺 seat-inventory-service
+    end
+    box rgba(255, 208, 0, 0.13)
+        participant P as 💳 payment-service
+    end
 
     C->>B: POST /booking-service/bookSeat
     B-->>C: 202 PENDING
     B->>S: BookingCreatedEvent
     alt Asientos no disponibles o reserva vencida
-        rect rgba(239, 68, 68, 0.15)
+        rect rgba(239, 68, 68, 0.25)
             S->>B: REJECTED
             Note over B: FAILED
         end
@@ -167,13 +176,13 @@ sequenceDiagram
         S->>P: LOCKED
         P->>S: BookingPaymentEvent
         alt Pago aprobado
-            rect rgba(34, 197, 94, 0.18)
+            rect rgba(34, 197, 94, 0.28)
                 Note over S: Asientos RESERVED
                 S->>B: CONFIRMED
                 Note over B: CONFIRMED
             end
         else Pago rechazado o reserva vencida
-            rect rgba(239, 68, 68, 0.15)
+            rect rgba(239, 68, 68, 0.25)
                 Note over S: Asientos AVAILABLE
                 S->>B: RELEASED
                 S->>P: RELEASED
@@ -506,10 +515,13 @@ Siguen el formato *Problem Details* (RFC 9457), con una propiedad `errorCode`. L
 **Crear y consultar una reserva**
 
 ```mermaid
+%%{init: {'themeVariables': {'noteBkgColor': '#e9eef7', 'noteTextColor': '#0b1457', 'noteBorderColor': '#a9b4d6'}}}%%
 sequenceDiagram
     autonumber
     actor C as 👤 Cliente
-    participant B as 🎫 booking-service
+    box rgba(0, 160, 220, 0.12)
+        participant B as 🎫 booking-service
+    end
     participant D as 🐘 Esquema booking
     participant K as 📨 Kafka
 
@@ -539,10 +551,13 @@ sequenceDiagram
 **Recibir el resultado de la saga**
 
 ```mermaid
+%%{init: {'themeVariables': {'noteBkgColor': '#e9eef7', 'noteTextColor': '#0b1457', 'noteBorderColor': '#a9b4d6'}}}%%
 sequenceDiagram
     autonumber
     participant K as 📨 Kafka
-    participant B as 🎫 booking-service
+    box rgba(0, 160, 220, 0.12)
+        participant B as 🎫 booking-service
+    end
     participant D as 🐘 Esquema booking
 
     K->>B: SeatReservationEvent
@@ -726,10 +741,13 @@ La respuesta trae todos los asientos de la función. Este ejemplo está recortad
 **Apartar los asientos**
 
 ```mermaid
+%%{init: {'themeVariables': {'noteBkgColor': '#e9eef7', 'noteTextColor': '#0b1457', 'noteBorderColor': '#a9b4d6'}}}%%
 sequenceDiagram
     autonumber
     participant K as 📨 Kafka
-    participant S as 💺 seat-inventory-service
+    box rgba(228, 24, 110, 0.08)
+        participant S as 💺 seat-inventory-service
+    end
     participant D as 🐘 Esquema inventory
 
     K->>S: BookingCreatedEvent
@@ -756,10 +774,13 @@ sequenceDiagram
 **Cerrar la reserva, por el pago o por vencimiento**
 
 ```mermaid
+%%{init: {'themeVariables': {'noteBkgColor': '#e9eef7', 'noteTextColor': '#0b1457', 'noteBorderColor': '#a9b4d6'}}}%%
 sequenceDiagram
     autonumber
     participant K as 📨 Kafka
-    participant S as 💺 seat-inventory-service
+    box rgba(228, 24, 110, 0.08)
+        participant S as 💺 seat-inventory-service
+    end
     participant D as 🐘 Esquema inventory
 
     K->>S: BookingPaymentEvent
@@ -946,10 +967,13 @@ curl http://localhost:9393/actuator/health
 **Cobrar y reembolsar**
 
 ```mermaid
+%%{init: {'themeVariables': {'noteBkgColor': '#e9eef7', 'noteTextColor': '#0b1457', 'noteBorderColor': '#a9b4d6'}}}%%
 sequenceDiagram
     autonumber
     participant K as 📨 Kafka
-    participant P as 💳 payment-service
+    box rgba(255, 208, 0, 0.13)
+        participant P as 💳 payment-service
+    end
     participant D as 🐘 Esquema payment
 
     K->>P: SeatReservationEvent
@@ -1072,8 +1096,12 @@ sequenceDiagram
     autonumber
     actor V as 🧑 Visitante
     participant W as 🎨 showcase-service
-    participant S as 💺 seat-inventory-service
-    participant B as 🎫 booking-service
+    box rgba(228, 24, 110, 0.08)
+        participant S as 💺 seat-inventory-service
+    end
+    box rgba(0, 160, 220, 0.12)
+        participant B as 🎫 booking-service
+    end
     participant K as 📨 Kafka
     V->>W: Elige una película
     W->>S: GET /seat-inventory-service/shows/{showId}/seats

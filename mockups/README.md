@@ -89,7 +89,7 @@ Los estados, eventos, topics, butacas y el límite de 2000 son los del proyecto.
 - **Accesibilidad:** los textos tienen un contraste de 4,5 a 1 o superior, los estados siempre llevan texto además de color, y todo se maneja con teclado. Con *movimiento reducido*, la saga avanza solo a mano.
 - **Movimiento:** solo se mueven las tintas.
 
-Estos colores no coinciden con los de los diagramas del README principal (azul, verde azulado y morado). Si se aprueba la propuesta, conviene unificarlos.
+Los diagramas y las etiquetas del [README principal](../README.md) usan estos mismos colores para identificar cada servicio. Los estados conservan verde, ámbar y rojo.
 
 ## 5. Qué falta en el backend
 

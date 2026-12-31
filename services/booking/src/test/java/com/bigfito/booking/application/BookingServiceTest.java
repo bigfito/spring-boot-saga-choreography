@@ -18,6 +18,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -60,7 +61,7 @@ class BookingServiceTest {
         assertThat(saved.getFailureReason()).isNull();
         assertThat(saved.getShowId()).isEqualTo("show-1");
         assertThat(saved.getUserId()).isEqualTo("user-1");
-        assertThat(saved.getSeatIds()).containsExactly("A2", "A1");
+        assertThat(saved.getSeatNumbers()).containsExactly("A2", "A1");
         assertThat(saved.getAmount()).isEqualTo(500);
         assertThat(saved.getExpiresAt()).isEqualTo(saved.getCreatedAt().plus(EXPIRATION));
         verify(bookingEventPublisher).publish(saved);
@@ -70,23 +71,24 @@ class BookingServiceTest {
     void findsABooking() {
         givenStoredBooking();
 
-        assertThat(service.findBooking(booking.getBookingCode())).isSameAs(booking);
+        assertThat(service.findBooking(booking.getBookingId())).isSameAs(booking);
     }
 
     @Test
     void reportsAnUnknownBooking() {
-        when(bookingRepository.findByBookingCode("unknown")).thenReturn(Optional.empty());
+        UUID unknown = UUID.randomUUID();
+        when(bookingRepository.findById(unknown)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.findBooking("unknown"))
+        assertThatThrownBy(() -> service.findBooking(unknown))
                 .isInstanceOf(BookingNotFoundException.class)
-                .hasMessageContaining("unknown");
+                .hasMessageContaining(unknown.toString());
     }
 
     @Test
     void confirmsAPendingBooking() {
         givenStoredBooking();
 
-        service.confirmBooking(booking.getBookingCode());
+        service.confirmBooking(booking.getBookingId());
 
         assertThat(booking.getStatus()).isEqualTo(BookingStatus.CONFIRMED);
         assertThat(booking.getFailureReason()).isNull();
@@ -97,7 +99,7 @@ class BookingServiceTest {
     void failsAPendingBookingWithItsReason(BookingFailureReason reason) {
         givenStoredBooking();
 
-        service.failBooking(booking.getBookingCode(), reason);
+        service.failBooking(booking.getBookingId(), reason);
 
         assertThat(booking.getStatus()).isEqualTo(BookingStatus.FAILED);
         assertThat(booking.getFailureReason()).isEqualTo(reason);
@@ -108,8 +110,8 @@ class BookingServiceTest {
         givenStoredBooking();
         booking.fail(BookingFailureReason.PAYMENT_DECLINED);
 
-        service.confirmBooking(booking.getBookingCode());
-        service.failBooking(booking.getBookingCode(), BookingFailureReason.BOOKING_EXPIRED);
+        service.confirmBooking(booking.getBookingId());
+        service.failBooking(booking.getBookingId(), BookingFailureReason.BOOKING_EXPIRED);
 
         assertThat(booking.getStatus()).isEqualTo(BookingStatus.FAILED);
         assertThat(booking.getFailureReason()).isEqualTo(BookingFailureReason.PAYMENT_DECLINED);
@@ -117,14 +119,14 @@ class BookingServiceTest {
 
     @Test
     void ignoresTheOutcomeOfAnUnknownBooking() {
-        when(bookingRepository.findByBookingCode(any())).thenReturn(Optional.empty());
+        when(bookingRepository.findById(any())).thenReturn(Optional.empty());
 
-        assertThatCode(() -> service.confirmBooking(booking.getBookingCode())).doesNotThrowAnyException();
-        assertThatCode(() -> service.failBooking(booking.getBookingCode(), BookingFailureReason.SEATS_UNAVAILABLE))
+        assertThatCode(() -> service.confirmBooking(booking.getBookingId())).doesNotThrowAnyException();
+        assertThatCode(() -> service.failBooking(booking.getBookingId(), BookingFailureReason.SEATS_UNAVAILABLE))
                 .doesNotThrowAnyException();
     }
 
     private void givenStoredBooking() {
-        when(bookingRepository.findByBookingCode(booking.getBookingCode())).thenReturn(Optional.of(booking));
+        when(bookingRepository.findById(booking.getBookingId())).thenReturn(Optional.of(booking));
     }
 }

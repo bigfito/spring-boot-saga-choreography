@@ -10,6 +10,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.UUID;
+
 /**
  * Coordinates booking charges and refunds. Every operation can be repeated for the same booking without charging or
  * refunding twice.
@@ -27,7 +29,7 @@ public class PaymentService {
      * Charges the booking and announces the result, unless the booking already has a payment.
      */
     @Transactional
-    public void charge(String bookingId, long amount) {
+    public void charge(UUID bookingId, long amount) {
         if (paymentRepository.existsById(bookingId)) {
             log.info("Booking {} already has a payment, it is not charged again", bookingId);
             return;
@@ -44,7 +46,7 @@ public class PaymentService {
      * Refunds the booking if it was charged. If it has no payment yet, blocks any later charge.
      */
     @Transactional
-    public void cancel(String bookingId, long amount) {
+    public void cancel(UUID bookingId, long amount) {
         paymentRepository.findForUpdateByBookingId(bookingId)
                 .ifPresentOrElse(this::refundIfCharged, () -> blockLaterCharge(bookingId, amount));
     }
@@ -58,7 +60,7 @@ public class PaymentService {
         log.info("Refunded {} to booking {}", payment.getAmount(), payment.getBookingId());
     }
 
-    private void blockLaterCharge(String bookingId, long amount) {
+    private void blockLaterCharge(UUID bookingId, long amount) {
         paymentRepository.save(new Payment(bookingId, amount, PaymentStatus.CANCELLED));
         log.info("Booking {} was released before being charged, its payment is cancelled", bookingId);
     }

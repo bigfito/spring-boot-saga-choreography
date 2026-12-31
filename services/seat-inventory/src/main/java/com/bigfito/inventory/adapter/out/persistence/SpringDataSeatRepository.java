@@ -10,6 +10,7 @@ import org.springframework.data.jpa.repository.Query;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * The queries for update lock the seats ordered by id. As every transaction locks them in the same order,
@@ -26,14 +27,15 @@ public interface SpringDataSeatRepository
     @Override
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select s from Seat s where s.currentBookingId in :bookingIds order by s.id")
-    List<Seat> findSeatsOfBookingsForUpdate(Collection<String> bookingIds);
+    List<Seat> findSeatsOfBookingsForUpdate(Collection<UUID> bookingIds);
 
     @Override
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
             select s from Seat s
-            where s.showId in :showIds and s.status = RESERVED and s.lastUpdated <= :soldBefore
-              and exists (select 1 from SeatReservation r where r.bookingId = s.currentBookingId)
+            where s.showId in :showIds and s.status = RESERVED and s.updatedAt <= :soldBefore
+              and exists (select 1 from SeatReservation r
+                          where r.bookingId = s.currentBookingId and r.expiresAt <= instant)
             order by s.id
             """)
     List<Seat> findSoldSeatsForUpdate(Collection<String> showIds, Instant soldBefore);

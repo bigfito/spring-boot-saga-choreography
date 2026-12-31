@@ -104,18 +104,18 @@ class SeatInventoryServiceIntegrationTest {
     private int port;
 
     private final String showId = "SHOW-" + UUID.randomUUID();
-    private final String bookingId = newBookingId();
+    private final UUID bookingId = newBookingId();
 
     @Test
     @DisplayName("Through Kafka: a paid booking ends with its seats RESERVED and publishes LOCKED and CONFIRMED")
     void paidBookingIsConfirmed() {
         createSeats("A1", "A2", "A3");
 
-        kafkaTemplate.send(MOVIE_BOOKING_EVENTS_TOPIC, bookingId, bookingEvent(bookingId, "A1", "A2"));
+        kafkaTemplate.send(MOVIE_BOOKING_EVENTS_TOPIC, bookingId.toString(), bookingEvent(bookingId, "A1", "A2"));
         awaitPublished(event(LOCKED, null));
         assertThat(seatStatuses()).containsExactly("A1:LOCKED", "A2:LOCKED", "A3:AVAILABLE");
 
-        kafkaTemplate.send(PAYMENT_EVENTS_TOPIC, bookingId, paymentEvent(true));
+        kafkaTemplate.send(PAYMENT_EVENTS_TOPIC, bookingId.toString(), paymentEvent(true));
         awaitPublished(event(LOCKED, null), event(CONFIRMED, null));
         assertThat(seatStatuses()).containsExactly("A1:RESERVED", "A2:RESERVED", "A3:AVAILABLE");
         assertThat(reservationStatus(bookingId)).isEqualTo(CONFIRMED);
@@ -125,14 +125,14 @@ class SeatInventoryServiceIntegrationTest {
     @DisplayName("Through Kafka: invalid events go to the dead letter topics and change nothing")
     void invalidEventsChangeNothing() {
         createSeats("A1");
-        String unpaidBooking = newBookingId();
+        UUID unpaidBooking = newBookingId();
         service.holdSeats(booking(unpaidBooking, "A1"));
 
-        kafkaTemplate.send(MOVIE_BOOKING_EVENTS_TOPIC, bookingId, bookingEvent(bookingId));
-        kafkaTemplate.send(PAYMENT_EVENTS_TOPIC, unpaidBooking, new BookingPaymentEvent(unpaidBooking, true, 0));
+        kafkaTemplate.send(MOVIE_BOOKING_EVENTS_TOPIC, bookingId.toString(), bookingEvent(bookingId));
+        kafkaTemplate.send(PAYMENT_EVENTS_TOPIC, unpaidBooking.toString(), new BookingPaymentEvent(unpaidBooking, true, 0));
 
         await().atMost(TIMEOUT).untilAsserted(() ->
-                assertThat(publishedEvents.deadLetterKeys()).contains(bookingId, unpaidBooking));
+                assertThat(publishedEvents.deadLetterKeys()).contains(bookingId.toString(), unpaidBooking.toString()));
         assertThat(outbox(bookingId)).isEmpty();
         assertThat(reservationStatus(unpaidBooking)).isEqualTo(LOCKED);
         assertThat(seatStatuses()).containsExactly("A1:LOCKED");
@@ -140,10 +140,10 @@ class SeatInventoryServiceIntegrationTest {
 
     @Test
     void neverStoresAnInvalidSeat() {
-        var seat = new Seat(null, showId, " ", "screen");
+        var seat = new Seat(null, " ");
 
         assertThatThrownBy(() -> seatRepository.save(seat))
-                .hasStackTraceContaining("seatNumber").hasStackTraceContaining("theaterId");
+                .hasStackTraceContaining("seatNumber").hasStackTraceContaining("showId");
     }
 
     @Test
@@ -303,14 +303,14 @@ class SeatInventoryServiceIntegrationTest {
     void seatsAreLockedInIdOrder() {
         createSeats("A3", "A1", "A2");
         // Updating the seat moves it to the end of the table, so a plain scan would not return it first.
-        jdbc.update("update seat_inventory set last_updated = now() where show_id = ? and seat_number = 'A3'", showId);
+        jdbc.update("update seat_inventory set updated_at = now() where show_id = ? and seat_number = 'A3'", showId);
         List<String> requested = List.of("A1", "A2", "A3");
 
         assertThat(lockedSeats(() -> seatRepository.findSeatsForUpdate(showId, requested)))
                 .containsExactly("A3", "A1", "A2");
 
         service.holdSeats(booking(bookingId, "A1", "A2", "A3"));
-        jdbc.update("update seat_inventory set last_updated = now() where show_id = ? and seat_number = 'A3'", showId);
+        jdbc.update("update seat_inventory set updated_at = now() where show_id = ? and seat_number = 'A3'", showId);
         assertThat(lockedSeats(() -> seatRepository.findSeatsOfBookingsForUpdate(List.of(bookingId))))
                 .containsExactly("A3", "A1", "A2");
     }
@@ -322,6 +322,8 @@ class SeatInventoryServiceIntegrationTest {
         service.holdSeats(booking(bookingId, "A1"));
         service.completeReservation(bookingId, true);
 
+        assertThat(demoSeatService.replenish(List.of(showId), Instant.now().plusSeconds(1))).isZero();
+        expire(bookingId);
         assertThat(demoSeatService.replenish(List.of(showId), Instant.now().minusSeconds(60))).isZero();
         assertThat(seatStatuses()).containsExactly("A1:RESERVED", "A2:AVAILABLE");
 
@@ -330,7 +332,7 @@ class SeatInventoryServiceIntegrationTest {
         assertThat(reservationStatus(bookingId)).isEqualTo(CONFIRMED);
         assertThat(outbox(bookingId)).containsExactly(event(LOCKED, null), event(CONFIRMED, null));
 
-        String nextBooking = newBookingId();
+        UUID nextBooking = newBookingId();
         service.holdSeats(booking(nextBooking, "A1"));
         assertThat(reservationStatus(nextBooking)).isEqualTo(LOCKED);
     }
@@ -341,10 +343,13 @@ class SeatInventoryServiceIntegrationTest {
         createSeats("A1", "A2", "A3");
         service.holdSeats(booking(bookingId, "A1"));
         service.completeReservation(bookingId, true);
+        expire(bookingId);
         service.holdSeats(booking(newBookingId(), "A2"));
-        // Like the demo data: sold, but not by a booking.
-        jdbc.update("update seat_inventory set status = 'RESERVED', current_booking_id = 'DEMO' "
-                + "where show_id = ? and seat_number = 'A3'", showId);
+        // Like the demo data: sold to a booking that never expires.
+        UUID demoBooking = newBookingId();
+        service.holdSeats(new ReserveSeatsCommand(demoBooking, showId, List.of("A3"), AMOUNT,
+                Instant.parse("9999-12-31T00:00:00Z")));
+        service.completeReservation(demoBooking, true);
         Instant later = Instant.now().plusSeconds(60);
 
         assertThat(demoSeatService.replenish(List.of("another show"), later)).isZero();
@@ -375,8 +380,9 @@ class SeatInventoryServiceIntegrationTest {
     @DisplayName("The demo seats are loaded, and loading them again neither duplicates nor resets them")
     void demoSeatsAreLoadedOnce() {
         assertThat(demoSeats()).isEqualTo(15);
-        jdbc.update("update seat_inventory set status = 'RESERVED', current_booking_id = 'sold' "
-                + "where show_id = 'SHOW_101' and seat_number = 'A1'");
+        service.holdSeats(new ReserveSeatsCommand(bookingId, "SHOW_101", List.of("A1"), AMOUNT,
+                Instant.now().plusSeconds(600)));
+        service.completeReservation(bookingId, true);
 
         assertThat(flyway.migrate().migrationsExecuted).isZero();
         new ResourceDatabasePopulator(new ClassPathResource("db/demo/R__demo_seats.sql")).execute(dataSource);
@@ -384,6 +390,30 @@ class SeatInventoryServiceIntegrationTest {
         assertThat(demoSeats()).isEqualTo(15);
         assertThat(jdbc.queryForObject("select status from seat_inventory "
                 + "where show_id = 'SHOW_101' and seat_number = 'A1'", String.class)).isEqualTo("RESERVED");
+    }
+
+    @Test
+    @DisplayName("The seats that the demo sells from the start are never replenished nor released")
+    void demoSoldSeatsStaySold() {
+        Instant later = Instant.now().plusSeconds(60);
+
+        assertThat(demoSeatService.replenish(List.of("SHOW_202"), later)).isZero();
+        service.releaseExpiredReservations();
+
+        assertThat(jdbc.queryForList("select seat_number || ':' || status from seat_inventory "
+                + "where show_id = 'SHOW_202' and status <> 'AVAILABLE' order by seat_number", String.class))
+                .containsExactly("B3:LOCKED", "B5:RESERVED");
+    }
+
+    @Test
+    @DisplayName("The database rejects a seat of an unknown show or held by an unknown booking")
+    void databaseProtectsTheRelations() {
+        createSeats("A1");
+
+        assertThatThrownBy(() -> jdbc.update("insert into seat_inventory (show_id, seat_number, status, updated_at) "
+                + "values ('unknown', 'A1', 'AVAILABLE', now())")).hasMessageContaining("fk_seat_inventory_show");
+        assertThatThrownBy(() -> jdbc.update("update seat_inventory set status = 'LOCKED', current_booking_id = ? "
+                + "where show_id = ?", bookingId, showId)).hasMessageContaining("fk_seat_inventory_booking");
     }
 
     @Test
@@ -409,7 +439,7 @@ class SeatInventoryServiceIntegrationTest {
 
     private List<SeatReservationStatus> bookTogether(int bookings, IntFunction<List<String>> seats)
             throws Exception {
-        List<String> bookingIds = IntStream.range(0, bookings).mapToObj(i -> newBookingId()).toList();
+        List<UUID> bookingIds = IntStream.range(0, bookings).mapToObj(i -> newBookingId()).toList();
         List<Callable<Void>> tasks = new ArrayList<>();
         for (int i = 0; i < bookings; i++) {
             ReserveSeatsCommand booking = booking(bookingIds.get(i), seats.apply(i).toArray(String[]::new));
@@ -444,13 +474,14 @@ class SeatInventoryServiceIntegrationTest {
     }
 
     private void createSeats(String... seatNumbers) {
+        jdbc.update("insert into show (show_id, theater_id, screen_id) values (?, 'T1', 'S1')", showId);
         for (String seatNumber : seatNumbers) {
-            jdbc.update("insert into seat_inventory (theater_id, show_id, seat_number, screen_id, status, last_updated) "
-                    + "values ('T1', ?, ?, 'S1', 'AVAILABLE', now())", showId, seatNumber);
+            jdbc.update("insert into seat_inventory (show_id, seat_number, status, updated_at) "
+                    + "values (?, ?, 'AVAILABLE', now())", showId, seatNumber);
         }
     }
 
-    private void expire(String bookingId) {
+    private void expire(UUID bookingId) {
         jdbc.update("update seat_reservation set expires_at = now() - interval '1 second' where booking_id = ?",
                 bookingId);
     }
@@ -469,14 +500,14 @@ class SeatInventoryServiceIntegrationTest {
                 + "where show_id = ? order by seat_number", String.class, showId);
     }
 
-    private SeatReservationStatus reservationStatus(String bookingId) {
+    private SeatReservationStatus reservationStatus(UUID bookingId) {
         return jdbc.queryForObject("select status from seat_reservation where booking_id = ?",
                 SeatReservationStatus.class, bookingId);
     }
 
-    private List<SeatReservationEvent> outbox(String bookingId) {
+    private List<SeatReservationEvent> outbox(UUID bookingId) {
         return jdbc.queryForList("select payload from outbox_event where topic = ? and message_key = ? order by id",
-                        String.class, SEAT_RESERVED_TOPIC, bookingId).stream()
+                        String.class, SEAT_RESERVED_TOPIC, bookingId.toString()).stream()
                 .map(payload -> jsonMapper.readValue(payload, SeatReservationEvent.class))
                 .toList();
     }
@@ -496,15 +527,15 @@ class SeatInventoryServiceIntegrationTest {
 
     // ---- Data ----
 
-    private static String newBookingId() {
-        return UUID.randomUUID().toString();
+    private static UUID newBookingId() {
+        return UUID.randomUUID();
     }
 
-    private ReserveSeatsCommand booking(String bookingId, String... seats) {
+    private ReserveSeatsCommand booking(UUID bookingId, String... seats) {
         return new ReserveSeatsCommand(bookingId, showId, List.of(seats), AMOUNT, Instant.now().plusSeconds(600));
     }
 
-    private BookingCreatedEvent bookingEvent(String bookingId, String... seats) {
+    private BookingCreatedEvent bookingEvent(UUID bookingId, String... seats) {
         return new BookingCreatedEvent(bookingId, "user", showId, List.of(seats), AMOUNT,
                 Instant.now().plusSeconds(600));
     }
@@ -539,7 +570,7 @@ class SeatInventoryServiceIntegrationTest {
             return deadLetterKeys;
         }
 
-        List<SeatReservationEvent> of(String bookingId) {
+        List<SeatReservationEvent> of(UUID bookingId) {
             return events.stream().filter(event -> event.bookingId().equals(bookingId)).toList();
         }
     }

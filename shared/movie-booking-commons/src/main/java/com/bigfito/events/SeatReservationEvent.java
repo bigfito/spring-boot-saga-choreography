@@ -2,17 +2,17 @@ package com.bigfito.events;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.validation.constraints.AssertTrue;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
-import jakarta.validation.constraints.Size;
+
+import java.util.UUID;
 
 /**
  * Published by seat-inventory-service every time a reservation changes its status.
  *
  * @param reason only present when the status is REJECTED or RELEASED
  */
-public record SeatReservationEvent(@NotBlank @Size(max = 64) String bookingId,
+public record SeatReservationEvent(@NotNull UUID bookingId,
                                    @NotNull SeatReservationStatus status,
                                    @Positive long amount,
                                    FailureReason reason) {

@@ -22,8 +22,8 @@ public class OutboxBookingEventPublisher implements BookingEventPublisher {
 
     @Override
     public void publish(Booking booking) {
-        outboxPublisher.publish(MOVIE_BOOKING_EVENTS_TOPIC, booking.getBookingCode(),
-                new BookingCreatedEvent(booking.getBookingCode(), booking.getUserId(), booking.getShowId(),
-                        List.copyOf(booking.getSeatIds()), booking.getAmount(), booking.getExpiresAt()));
+        outboxPublisher.publish(MOVIE_BOOKING_EVENTS_TOPIC, booking.getBookingId().toString(),
+                new BookingCreatedEvent(booking.getBookingId(), booking.getUserId(), booking.getShowId(),
+                        List.copyOf(booking.getSeatNumbers()), booking.getAmount(), booking.getExpiresAt()));
     }
 }

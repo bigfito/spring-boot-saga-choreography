@@ -349,7 +349,7 @@ The three services of the saga are described in the same way: endpoints, events,
 
 #### 4.1.1 Data model
 
-Everything is in the `moviebooking` database, with one schema per service that Flyway creates on startup. There are no foreign keys between schemas: what links a booking across the three services is its code, `booking.booking_code`, which the others call `booking_id`. Each schema also has `flyway_schema_history`, the migration history.
+Everything is in the `moviebooking` database, with one schema per service that Flyway creates on startup. There are no foreign keys between schemas: what links a booking across the three services is its code, `booking_id`, a UUID created by booking-service. Each schema also has `flyway_schema_history`, the migration history.
 
 To explore the tables:
 
@@ -501,7 +501,7 @@ They follow the *Problem Details* format (RFC 9457), with an `errorCode` propert
 
    | Field | Required | Rules |
    |---|:---:|---|
-   | `bookingId` | ✅ | Up to 64 characters |
+   | `bookingId` | ✅ | UUID. If it is not, the message goes straight to the `-dlt` topic |
    | `status` | ✅ | `LOCKED`, `REJECTED`, `CONFIRMED` or `RELEASED` |
    | `amount` | ✅ | Greater than 0 |
    | `reason` | Depends on `status` | Required with `REJECTED` or `RELEASED`; not allowed with the others |
@@ -540,7 +540,7 @@ sequenceDiagram
     end
 
     C->>B: GET /booking-service/bookings/{reservationId}
-    B->>D: Searches by booking_code
+    B->>D: Searches by booking_id
     alt Found
         B-->>C: 200 with status and reason
     else Not found
@@ -603,8 +603,7 @@ stateDiagram-v2
 erDiagram
     booking ||--|{ booking_seat : contains
     booking {
-        bigint id PK
-        varchar(36) booking_code UK
+        uuid booking_id PK
         varchar(64) show_id
         varchar(64) user_id
         bigint amount
@@ -612,12 +611,12 @@ erDiagram
         varchar(30) failure_reason
         timestamptz created_at
         timestamptz expires_at
+        timestamptz updated_at
         bigint version
     }
     booking_seat {
-        bigint booking_id PK, FK
-        integer seat_order PK
-        varchar(16) seat_id
+        uuid booking_id PK, FK
+        varchar(16) seat_number PK
     }
     outbox_event {
         bigint id PK
@@ -639,15 +638,15 @@ erDiagram
 
 | Column | Type | Nullable | Description |
 |---|---|---|---|
-| `id` | bigint, identity | No | Internal primary key |
-| `booking_code` | varchar(36) | No | Unique public code (UUID). It is the `reservationId` of the API |
+| `booking_id` | uuid | No | Primary key: the booking code. It is the `reservationId` of the API |
 | `show_id` | varchar(64) | No | Show |
 | `user_id` | varchar(64) | No | User who books |
-| `amount` | bigint | No | Amount, greater than 0 |
+| `amount` | bigint | No | Amount in whole credits, greater than 0 |
 | `status` | varchar(20) | No | `PENDING`, `CONFIRMED` or `FAILED` |
 | `failure_reason` | varchar(30) | Yes | `SEATS_UNAVAILABLE`, `PAYMENT_DECLINED` or `BOOKING_EXPIRED`. Set only if the status is `FAILED` |
 | `created_at` | timestamptz | No | Creation date |
 | `expires_at` | timestamptz | No | Deadline of the saga |
+| `updated_at` | timestamptz | No | When it was confirmed or failed. Until then, the creation date |
 | `version` | bigint | No | Optimistic locking |
 
 </details>
@@ -657,9 +656,8 @@ erDiagram
 
 | Column | Type | Nullable | Description |
 |---|---|---|---|
-| `booking_id` | bigint | No | Primary key and foreign key to `booking.id` |
-| `seat_order` | integer | No | Primary key: position in the request |
-| `seat_id` | varchar(16) | No | Seat number |
+| `booking_id` | uuid | No | Primary key and foreign key to `booking` |
+| `seat_number` | varchar(16) | No | Primary key: seat number |
 
 </details>
 
@@ -717,7 +715,7 @@ The response has every seat of the show. This example is shortened:
 
    | Field | Required | Rules |
    |---|:---:|---|
-   | `bookingId` | ✅ | Up to 64 characters |
+   | `bookingId` | ✅ | UUID. If it is not, the message goes straight to the `-dlt` topic |
    | `userId` | ✅ | Up to 64 characters |
    | `showId` | ✅ | Up to 64 characters |
    | `seatIds` | ✅ | At least one seat, up to 16 characters each |
@@ -728,7 +726,7 @@ The response has every seat of the show. This example is shortened:
 
    | Field | Required | Rules |
    |---|:---:|---|
-   | `bookingId` | ✅ | Up to 64 characters |
+   | `bookingId` | ✅ | UUID. If it is not, the message goes straight to the `-dlt` topic |
    | `paymentCompleted` | ✅ | `true` if charged, `false` if declined |
    | `amount` | ✅ | Greater than 0 |
 
@@ -833,7 +831,7 @@ stateDiagram-v2
 | ![LOCKED](docs/images/chip-locked.svg) | Held while the payment is processed |
 | ![RESERVED](docs/images/chip-reserved.svg) | Sold |
 
-**Demo replenishment.** The three demo shows only have three free seats each. To keep them from running out, the ones that a booking buys go back to `AVAILABLE` after two minutes.
+**Demo replenishment.** The three demo shows only have three free seats each. To keep them from running out, the ones that a booking buys go back to `AVAILABLE` after two minutes, as long as the deadline of the booking has passed too.
 
 1. The booking stays `CONFIRMED` and no event is published, because its saga is already over.
 2. It only affects the shows in `app.demo-seats.show-ids`. The seats that the demo loads as already taken do not change.
@@ -846,9 +844,15 @@ stateDiagram-v2
 
 ```mermaid
 erDiagram
-    seat_reservation |o..o{ seat_inventory : "holds (no FK)"
+    show ||--o{ seat_inventory : has
+    seat_reservation |o--o{ seat_inventory : holds
+    show {
+        varchar(64) show_id PK
+        varchar(64) theater_id
+        varchar(64) screen_id
+    }
     seat_reservation {
-        varchar(64) booking_id PK
+        uuid booking_id PK
         varchar(64) show_id
         bigint amount
         varchar(16) status
@@ -859,13 +863,11 @@ erDiagram
     }
     seat_inventory {
         bigint id PK
-        varchar(64) theater_id
-        varchar(64) show_id UK
+        varchar(64) show_id UK, FK
         varchar(16) seat_number UK
-        varchar(64) screen_id
         varchar(16) status
-        varchar(64) current_booking_id
-        timestamptz last_updated
+        uuid current_booking_id FK
+        timestamptz updated_at
     }
     outbox_event {
         bigint id PK
@@ -878,9 +880,24 @@ erDiagram
     }
 ```
 
-1. **`seat_inventory`**: one row per seat of each show. The pair `show_id` and `seat_number` is unique.
-2. **`seat_reservation`**: outcome of each booking, including the rejected ones. It prevents processing the same event twice.
-3. **`outbox_event`**: events waiting to be sent, see [4.1.2](#412-sending-events).
+1. **`show`**: each show, with its theater and its screen.
+2. **`seat_inventory`**: one row per seat of each show. The pair `show_id` and `seat_number` is unique.
+3. **`seat_reservation`**: outcome of each booking, including the rejected ones. It prevents processing the same event twice.
+4. **`outbox_event`**: events waiting to be sent, see [4.1.2](#412-sending-events).
+
+> [!NOTE]
+> To add seats with SQL, create the show in `show` first. The seats that the demo loads as taken belong to bookings that expire in the year 9999, so they are never released.
+
+<details>
+<summary>📋 <b><code>show</code> columns</b></summary>
+
+| Column | Type | Nullable | Description |
+|---|---|---|---|
+| `show_id` | varchar(64) | No | Primary key: show |
+| `theater_id` | varchar(64) | No | Theater |
+| `screen_id` | varchar(64) | No | Screen |
+
+</details>
 
 <details>
 <summary>📋 <b><code>seat_inventory</code> columns</b></summary>
@@ -888,13 +905,11 @@ erDiagram
 | Column | Type | Nullable | Description |
 |---|---|---|---|
 | `id` | bigint, identity | No | Primary key |
-| `theater_id` | varchar(64) | No | Theater |
-| `show_id` | varchar(64) | No | Show |
+| `show_id` | varchar(64) | No | Show. Foreign key to `show` |
 | `seat_number` | varchar(16) | No | Seat number |
-| `screen_id` | varchar(64) | No | Screen |
 | `status` | varchar(16) | No | `AVAILABLE`, `LOCKED` (held) or `RESERVED` (sold) |
-| `current_booking_id` | varchar(64) | Yes | Booking that holds it. Null only if it is `AVAILABLE` |
-| `last_updated` | timestamptz | No | Last change |
+| `current_booking_id` | uuid | Yes | Booking that holds it. Foreign key to `seat_reservation`. Null only if it is `AVAILABLE` |
+| `updated_at` | timestamptz | No | Last change |
 
 </details>
 
@@ -903,9 +918,9 @@ erDiagram
 
 | Column | Type | Nullable | Description |
 |---|---|---|---|
-| `booking_id` | varchar(64) | No | Primary key: the booking code |
-| `show_id` | varchar(64) | No | Show |
-| `amount` | bigint | No | Amount |
+| `booking_id` | uuid | No | Primary key: the booking code |
+| `show_id` | varchar(64) | No | Requested show. It is not a foreign key: a booking of a show that does not exist is also stored, as rejected |
+| `amount` | bigint | No | Amount in whole credits, greater than 0 |
 | `status` | varchar(16) | No | `LOCKED`, `REJECTED`, `CONFIRMED` or `RELEASED` |
 | `failure_reason` | varchar(32) | Yes | Set only if it is `REJECTED` or `RELEASED` |
 | `expires_at` | timestamptz | No | When the seats are released if they are not paid for |
@@ -953,14 +968,14 @@ curl http://localhost:9393/actuator/health
 
    | Field | Required | Rules |
    |---|:---:|---|
-   | `bookingId` | ✅ | Up to 64 characters |
+   | `bookingId` | ✅ | UUID. If it is not, the message goes straight to the `-dlt` topic |
    | `status` | ✅ | `LOCKED`, `REJECTED`, `CONFIRMED` or `RELEASED` |
    | `amount` | ✅ | Greater than 0 |
    | `reason` | Depends on `status` | Required with `REJECTED` or `RELEASED`; not allowed with the others |
 
 2. **Configuration:** both `app.kafka` properties must be greater than 0.
 
-3. **`Payment` entity:** before saving, it checks the required fields, that the booking code has at most 64 characters (although the column allows 255) and that the amount is greater than 0.
+3. **`Payment` entity:** before saving, it checks the required fields and that the amount is greater than 0.
 
 #### 4.4.4 payment-service sequence and states
 
@@ -1034,7 +1049,7 @@ stateDiagram-v2
 ```mermaid
 erDiagram
     payment {
-        varchar(255) booking_id PK
+        uuid booking_id PK
         bigint amount
         varchar(20) status
         timestamptz created_at
@@ -1059,8 +1074,8 @@ erDiagram
 
 | Column | Type | Nullable | Description |
 |---|---|---|---|
-| `booking_id` | varchar(255) | No | Primary key: the booking code |
-| `amount` | bigint | No | Amount |
+| `booking_id` | uuid | No | Primary key: the booking code |
+| `amount` | bigint | No | Amount in whole credits, greater than 0 |
 | `status` | varchar(20) | No | `COMPLETED`, `DECLINED`, `REFUNDED` or `CANCELLED` (released before the charge) |
 | `created_at`, `updated_at` | timestamptz | No | Dates of creation and last change |
 

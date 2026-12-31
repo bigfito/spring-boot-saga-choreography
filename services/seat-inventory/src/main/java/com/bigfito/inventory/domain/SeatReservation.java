@@ -20,6 +20,7 @@ import lombok.NoArgsConstructor;
 import org.springframework.data.domain.Persistable;
 
 import java.time.Instant;
+import java.util.UUID;
 
 /**
  * Outcome of a booking in this service. There is one row per booking, also for the rejected ones.
@@ -31,15 +32,15 @@ import java.time.Instant;
 @Table(name = "seat_reservation")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class SeatReservation implements Persistable<String> {
+public class SeatReservation implements Persistable<UUID> {
 
     @Id
-    @NotBlank
-    @Size(max = 64)
-    private String bookingId;
+    @NotNull
+    private UUID bookingId;
     @NotBlank
     @Size(max = 64)
     private String showId;
+    /** Whole credits, without decimals. */
     @Positive
     private long amount;
 
@@ -60,7 +61,7 @@ public class SeatReservation implements Persistable<String> {
     @Transient
     private boolean isNew = true;
 
-    private SeatReservation(String bookingId, String showId, long amount, Instant expiresAt,
+    private SeatReservation(UUID bookingId, String showId, long amount, Instant expiresAt,
                             ReservationStatus status, ReservationFailureReason failureReason) {
         this.bookingId = bookingId;
         this.showId = showId;
@@ -71,18 +72,18 @@ public class SeatReservation implements Persistable<String> {
     }
 
     /** Reservation of a booking whose seats are held until it is paid or expires. */
-    public static SeatReservation locked(String bookingId, String showId, long amount, Instant expiresAt) {
+    public static SeatReservation locked(UUID bookingId, String showId, long amount, Instant expiresAt) {
         return new SeatReservation(bookingId, showId, amount, expiresAt, ReservationStatus.LOCKED, null);
     }
 
     /** Reservation of a booking that could not get its seats. */
-    public static SeatReservation rejected(String bookingId, String showId, long amount, Instant expiresAt,
+    public static SeatReservation rejected(UUID bookingId, String showId, long amount, Instant expiresAt,
                                            ReservationFailureReason reason) {
         return new SeatReservation(bookingId, showId, amount, expiresAt, ReservationStatus.REJECTED, reason);
     }
 
     @Override
-    public String getId() {
+    public UUID getId() {
         return bookingId;
     }
 

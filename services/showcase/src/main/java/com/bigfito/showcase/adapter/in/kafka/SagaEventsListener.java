@@ -26,19 +26,19 @@ public class SagaEventsListener {
 
     @KafkaListener(topics = MOVIE_BOOKING_EVENTS_TOPIC)
     public void onBookingCreated(BookingCreatedEvent event) {
-        sagaService.bookingCreated(event.bookingId(), event.showId(), event.seatIds(), event.amount(),
+        sagaService.bookingCreated(event.bookingId().toString(), event.showId(), event.seatIds(), event.amount(),
                 new SagaMessage(MOVIE_BOOKING_EVENTS_TOPIC, event));
     }
 
     @KafkaListener(topics = SEAT_RESERVED_TOPIC)
     public void onSeatReservation(SeatReservationEvent event) {
-        sagaService.stepTaken(event.bookingId(), stepOf(event), new SagaMessage(SEAT_RESERVED_TOPIC, event));
+        sagaService.stepTaken(event.bookingId().toString(), stepOf(event), new SagaMessage(SEAT_RESERVED_TOPIC, event));
     }
 
     @KafkaListener(topics = PAYMENT_EVENTS_TOPIC)
     public void onPayment(BookingPaymentEvent event) {
         SagaStep step = event.paymentCompleted() ? SagaStep.PAYMENT_COMPLETED : SagaStep.PAYMENT_DECLINED;
-        sagaService.stepTaken(event.bookingId(), step, new SagaMessage(PAYMENT_EVENTS_TOPIC, event));
+        sagaService.stepTaken(event.bookingId().toString(), step, new SagaMessage(PAYMENT_EVENTS_TOPIC, event));
     }
 
     private static SagaStep stepOf(SeatReservationEvent event) {

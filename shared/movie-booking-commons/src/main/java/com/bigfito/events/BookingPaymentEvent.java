@@ -1,13 +1,14 @@
 package com.bigfito.events;
 
-import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
-import jakarta.validation.constraints.Size;
+
+import java.util.UUID;
 
 /**
  * Published by payment-service with the result of the charge.
  */
-public record BookingPaymentEvent(@NotBlank @Size(max = 64) String bookingId,
+public record BookingPaymentEvent(@NotNull UUID bookingId,
                                   boolean paymentCompleted,
                                   @Positive long amount) {
 }

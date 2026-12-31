@@ -16,6 +16,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
 /**
  * Owns the outcome of the saga. Each method changes the seats, the reservation and the outbox in one transaction,
@@ -51,7 +52,7 @@ public class SeatInventoryService {
      * Sells the locked seats if the booking was paid, or gives them back if it was declined.
      */
     @Transactional
-    public void completeReservation(String bookingId, boolean paid) {
+    public void completeReservation(UUID bookingId, boolean paid) {
         Optional<SeatReservation> found = reservationRepository.findForUpdate(bookingId);
         if (found.isEmpty()) {
             log.warn("Payment event for unknown booking {}, ignoring it", bookingId);
@@ -78,7 +79,7 @@ public class SeatInventoryService {
         if (expired.isEmpty()) {
             return 0;
         }
-        List<String> bookingIds = expired.stream().map(SeatReservation::getBookingId).toList();
+        List<UUID> bookingIds = expired.stream().map(SeatReservation::getBookingId).toList();
         // One query for the whole batch: going booking by booking would lock the seats out of order.
         seatRepository.findSeatsOfBookingsForUpdate(bookingIds).forEach(Seat::release);
         expired.forEach(reservation -> {
@@ -92,7 +93,7 @@ public class SeatInventoryService {
         if (!command.expiresAt().isAfter(Instant.now())) {
             return rejected(command, ReservationFailureReason.BOOKING_EXPIRED);
         }
-        Set<String> requestedSeats = new HashSet<>(command.seatIds());
+        Set<String> requestedSeats = new HashSet<>(command.seatNumbers());
         List<Seat> seats = seatRepository.findSeatsForUpdate(command.showId(), requestedSeats);
         if (!allAvailable(requestedSeats, seats)) {
             return rejected(command, ReservationFailureReason.SEATS_UNAVAILABLE);

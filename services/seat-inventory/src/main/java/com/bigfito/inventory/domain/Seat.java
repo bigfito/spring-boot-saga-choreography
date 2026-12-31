@@ -17,9 +17,11 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 import java.time.Instant;
+import java.util.UUID;
 
 /**
  * A seat of a show and the booking that holds it, if any.
+ * The {@code show} table keeps the theater and the screen of each show: no use case needs them yet.
  */
 @Entity
 @Table(name = "seat_inventory")
@@ -33,34 +35,25 @@ public class Seat {
 
     @NotBlank
     @Size(max = 64)
-    private String theaterId;
-    @NotBlank
-    @Size(max = 64)
     private String showId;
     @NotBlank
     @Size(max = 16)
     private String seatNumber;
-    @NotBlank
-    @Size(max = 64)
-    private String screenId;
 
     @Enumerated(EnumType.STRING)
     @NotNull
     private SeatStatus status;
 
     /** Only present while the seat is LOCKED or RESERVED. */
-    @Size(max = 64)
-    private String currentBookingId;
+    private UUID currentBookingId;
 
     @NotNull
-    private Instant lastUpdated;
+    private Instant updatedAt;
 
     /** Creates a seat that any booking can take. */
-    public Seat(String theaterId, String showId, String seatNumber, String screenId) {
-        this.theaterId = theaterId;
+    public Seat(String showId, String seatNumber) {
         this.showId = showId;
         this.seatNumber = seatNumber;
-        this.screenId = screenId;
         this.status = SeatStatus.AVAILABLE;
     }
 
@@ -69,7 +62,7 @@ public class Seat {
     }
 
     /** Holds the seat while the booking is paid. */
-    public void lockFor(String bookingId) {
+    public void lockFor(UUID bookingId) {
         status = SeatStatus.LOCKED;
         currentBookingId = bookingId;
     }
@@ -88,6 +81,6 @@ public class Seat {
     @PrePersist
     @PreUpdate
     void onSave() {
-        lastUpdated = Instant.now();
+        updatedAt = Instant.now();
     }
 }

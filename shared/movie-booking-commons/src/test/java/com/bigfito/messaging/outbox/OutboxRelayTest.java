@@ -14,6 +14,7 @@ import org.springframework.kafka.core.KafkaTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -29,6 +30,8 @@ class OutboxRelayTest {
 
     private static final String OWNER = "test-service";
     private static final String TOPIC = "topic";
+    private static final UUID FIRST_ID = UUID.randomUUID();
+    private static final UUID SECOND_ID = UUID.randomUUID();
 
     @Mock
     private OutboxRepository repository;
@@ -36,8 +39,8 @@ class OutboxRelayTest {
     private KafkaTemplate<String, Object> kafkaTemplate;
 
     private final JsonMapper jsonMapper = JsonMapper.builder().build();
-    private final BookingPaymentEvent first = new BookingPaymentEvent("b1", true, 100);
-    private final BookingPaymentEvent second = new BookingPaymentEvent("b2", false, 200);
+    private final BookingPaymentEvent first = new BookingPaymentEvent(FIRST_ID, true, 100);
+    private final BookingPaymentEvent second = new BookingPaymentEvent(SECOND_ID, false, 200);
     private OutboxRelay relay;
 
     @BeforeEach
@@ -57,9 +60,9 @@ class OutboxRelayTest {
         relay.relayPendingEvents();
 
         InOrder order = inOrder(repository, kafkaTemplate);
-        order.verify(kafkaTemplate).send(TOPIC, "b1", first);
+        order.verify(kafkaTemplate).send(TOPIC, FIRST_ID.toString(), first);
         order.verify(repository).delete(firstRow);
-        order.verify(kafkaTemplate).send(TOPIC, "b2", second);
+        order.verify(kafkaTemplate).send(TOPIC, SECOND_ID.toString(), second);
         order.verify(repository).delete(secondRow);
     }
 
@@ -68,12 +71,12 @@ class OutboxRelayTest {
     void stopsAtFirstFailure() {
         when(repository.tryLock(OWNER)).thenReturn(true);
         when(repository.findTop100ByFailedAtIsNullOrderById()).thenReturn(List.of(row(first), row(second)));
-        when(kafkaTemplate.send(TOPIC, "b1", first))
+        when(kafkaTemplate.send(TOPIC, FIRST_ID.toString(), first))
                 .thenReturn(CompletableFuture.failedFuture(new IllegalStateException("broker down")));
 
         relay.relayPendingEvents();
 
-        verify(kafkaTemplate, never()).send(TOPIC, "b2", second);
+        verify(kafkaTemplate, never()).send(TOPIC, SECOND_ID.toString(), second);
         verify(repository, never()).delete(any());
     }
 
@@ -84,9 +87,9 @@ class OutboxRelayTest {
         OutboxEvent secondRow = row(second);
         when(repository.tryLock(OWNER)).thenReturn(true);
         when(repository.findTop100ByFailedAtIsNullOrderById()).thenReturn(List.of(tooLarge, secondRow));
-        when(kafkaTemplate.send(TOPIC, "b1", first)).thenReturn(CompletableFuture.failedFuture(
+        when(kafkaTemplate.send(TOPIC, FIRST_ID.toString(), first)).thenReturn(CompletableFuture.failedFuture(
                 new KafkaException("Send failed", new RecordTooLargeException())));
-        when(kafkaTemplate.send(TOPIC, "b2", second)).thenReturn(CompletableFuture.completedFuture(null));
+        when(kafkaTemplate.send(TOPIC, SECOND_ID.toString(), second)).thenReturn(CompletableFuture.completedFuture(null));
 
         relay.relayPendingEvents();
 
@@ -106,7 +109,7 @@ class OutboxRelayTest {
     }
 
     private OutboxEvent row(BookingPaymentEvent event) {
-        return new OutboxEvent(TOPIC, event.bookingId(), event.getClass().getName(),
+        return new OutboxEvent(TOPIC, event.bookingId().toString(), event.getClass().getName(),
                 jsonMapper.writeValueAsString(event));
     }
 }

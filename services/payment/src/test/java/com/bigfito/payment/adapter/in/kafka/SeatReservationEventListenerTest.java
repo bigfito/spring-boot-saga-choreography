@@ -13,6 +13,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.util.UUID;
+
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
@@ -20,6 +22,8 @@ import static org.mockito.Mockito.verifyNoInteractions;
 
 @ExtendWith(MockitoExtension.class)
 class SeatReservationEventListenerTest {
+
+    private static final UUID BOOKING_ID = UUID.randomUUID();
 
     @Mock
     private PaymentService paymentService;
@@ -31,16 +35,16 @@ class SeatReservationEventListenerTest {
     void delegatesLockedToCharge() {
         listener.consume(event(SeatReservationStatus.LOCKED));
 
-        verify(paymentService).charge("b1", 500);
+        verify(paymentService).charge(BOOKING_ID, 500);
     }
 
     @Test
     @DisplayName("RELEASED delegates the booking id and amount to cancel")
     void delegatesReleasedToCancel() {
-        listener.consume(new SeatReservationEvent("b1", SeatReservationStatus.RELEASED, 500,
+        listener.consume(new SeatReservationEvent(BOOKING_ID, SeatReservationStatus.RELEASED, 500,
                 FailureReason.BOOKING_EXPIRED));
 
-        verify(paymentService).cancel("b1", 500);
+        verify(paymentService).cancel(BOOKING_ID, 500);
     }
 
     @ParameterizedTest
@@ -57,12 +61,12 @@ class SeatReservationEventListenerTest {
     void propagatesErrors() {
         SeatReservationEvent event = event(SeatReservationStatus.LOCKED);
         var failure = new IllegalStateException("database error");
-        doThrow(failure).when(paymentService).charge("b1", 500);
+        doThrow(failure).when(paymentService).charge(BOOKING_ID, 500);
 
         assertThatThrownBy(() -> listener.consume(event)).isSameAs(failure);
     }
 
     private static SeatReservationEvent event(SeatReservationStatus status) {
-        return new SeatReservationEvent("b1", status, 500, null);
+        return new SeatReservationEvent(BOOKING_ID, status, 500, null);
     }
 }

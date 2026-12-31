@@ -6,11 +6,8 @@ import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
-import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Version;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
@@ -23,9 +20,10 @@ import lombok.NoArgsConstructor;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -37,29 +35,25 @@ import java.util.UUID;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Booking {
 
+    /** Identifies the booking in the three services. It is the reservationId of the API. */
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
-
-    /** Public identifier: the bookingId of the events and the reservationId of the API. */
-    @NotBlank
-    @Size(max = 36)
-    private String bookingCode;
+    @NotNull
+    private UUID bookingId;
     @NotBlank
     @Size(max = 64)
     private String showId;
     @NotBlank
     @Size(max = 64)
     private String userId;
+    /** Whole credits, without decimals. */
     @Positive
     private long amount;
 
     @ElementCollection
     @CollectionTable(name = "booking_seat", joinColumns = @JoinColumn(name = "booking_id"))
-    @OrderColumn(name = "seat_order")
-    @Column(name = "seat_id")
+    @Column(name = "seat_number")
     @NotEmpty
-    private List<@NotBlank @Size(max = 16) String> seatIds = new ArrayList<>();
+    private Set<@NotBlank @Size(max = 16) String> seatNumbers = new LinkedHashSet<>();
 
     @Enumerated(EnumType.STRING)
     @NotNull
@@ -72,24 +66,28 @@ public class Booking {
     private Instant createdAt;
     @NotNull
     private Instant expiresAt;
+    /** Creation, or the moment in which the booking was confirmed or failed. */
+    @NotNull
+    private Instant updatedAt;
 
     @Version
     private Long version;
 
     /**
-     * Creates a PENDING booking with a new booking code.
+     * Creates a PENDING booking with a new id.
      *
-     * @param seatIds    requested seats: repeated ones are dropped, keeping the order
-     * @param expiration time the saga has to confirm the booking
+     * @param seatNumbers requested seats: repeated ones are dropped
+     * @param expiration  time the saga has to confirm the booking
      */
-    public Booking(String showId, String userId, List<String> seatIds, long amount, Duration expiration) {
-        this.bookingCode = UUID.randomUUID().toString();
+    public Booking(String showId, String userId, List<String> seatNumbers, long amount, Duration expiration) {
+        this.bookingId = UUID.randomUUID();
         this.showId = showId;
         this.userId = userId;
-        this.seatIds = new ArrayList<>(seatIds.stream().distinct().toList());
+        this.seatNumbers = new LinkedHashSet<>(seatNumbers);
         this.amount = amount;
         this.status = BookingStatus.PENDING;
         this.createdAt = Instant.now();
+        this.updatedAt = createdAt;
         this.expiresAt = createdAt.plus(expiration);
     }
 
@@ -102,7 +100,7 @@ public class Booking {
      */
     public void confirm() {
         requirePending();
-        this.status = BookingStatus.CONFIRMED;
+        finishAs(BookingStatus.CONFIRMED);
     }
 
     /**
@@ -111,12 +109,17 @@ public class Booking {
     public void fail(BookingFailureReason reason) {
         requirePending();
         this.failureReason = Objects.requireNonNull(reason, "A failed booking needs a reason");
-        this.status = BookingStatus.FAILED;
+        finishAs(BookingStatus.FAILED);
+    }
+
+    private void finishAs(BookingStatus outcome) {
+        this.status = outcome;
+        this.updatedAt = Instant.now();
     }
 
     private void requirePending() {
         if (!isPending()) {
-            throw new IllegalStateException("Booking " + bookingCode + " already finished as " + status);
+            throw new IllegalStateException("Booking " + bookingId + " already finished as " + status);
         }
     }
 }

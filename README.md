@@ -349,7 +349,7 @@ Los tres servicios de la saga se describen con el mismo esquema: endpoints, even
 
 #### 4.1.1 Modelo de datos
 
-Todo está en la base `moviebooking`, con un esquema por servicio que Flyway crea al arrancar. Entre esquemas no hay claves foráneas: lo que relaciona una reserva en los tres servicios es su código, `booking.booking_code`, que en los demás se llama `booking_id`. Cada esquema tiene además `flyway_schema_history`, el historial de migraciones.
+Todo está en la base `moviebooking`, con un esquema por servicio que Flyway crea al arrancar. Entre esquemas no hay claves foráneas: lo que relaciona una reserva en los tres servicios es su código, `booking_id`, un UUID que crea booking-service. Cada esquema tiene además `flyway_schema_history`, el historial de migraciones.
 
 Para explorar las tablas:
 
@@ -501,7 +501,7 @@ Siguen el formato *Problem Details* (RFC 9457), con una propiedad `errorCode`. L
 
    | Campo | Obligatorio | Reglas |
    |---|:---:|---|
-   | `bookingId` | ✅ | Hasta 64 caracteres |
+   | `bookingId` | ✅ | UUID. Si no lo es, el mensaje va directo al topic `-dlt` |
    | `status` | ✅ | `LOCKED`, `REJECTED`, `CONFIRMED` o `RELEASED` |
    | `amount` | ✅ | Mayor que 0 |
    | `reason` | Según `status` | Obligatorio con `REJECTED` o `RELEASED`; no se admite con los demás |
@@ -540,7 +540,7 @@ sequenceDiagram
     end
 
     C->>B: GET /booking-service/bookings/{reservationId}
-    B->>D: Busca por booking_code
+    B->>D: Busca por booking_id
     alt Existe
         B-->>C: 200 con estado y motivo
     else No existe
@@ -603,8 +603,7 @@ stateDiagram-v2
 erDiagram
     booking ||--|{ booking_seat : contiene
     booking {
-        bigint id PK
-        varchar(36) booking_code UK
+        uuid booking_id PK
         varchar(64) show_id
         varchar(64) user_id
         bigint amount
@@ -612,12 +611,12 @@ erDiagram
         varchar(30) failure_reason
         timestamptz created_at
         timestamptz expires_at
+        timestamptz updated_at
         bigint version
     }
     booking_seat {
-        bigint booking_id PK, FK
-        integer seat_order PK
-        varchar(16) seat_id
+        uuid booking_id PK, FK
+        varchar(16) seat_number PK
     }
     outbox_event {
         bigint id PK
@@ -639,15 +638,15 @@ erDiagram
 
 | Columna | Tipo | Nulo | Descripción |
 |---|---|---|---|
-| `id` | bigint, identidad | No | Clave primaria interna |
-| `booking_code` | varchar(36) | No | Código público (UUID), único. Es el `reservationId` de la API |
+| `booking_id` | uuid | No | Clave primaria: código de la reserva. Es el `reservationId` de la API |
 | `show_id` | varchar(64) | No | Función |
 | `user_id` | varchar(64) | No | Usuario que reserva |
-| `amount` | bigint | No | Importe, mayor que 0 |
+| `amount` | bigint | No | Importe en créditos enteros, mayor que 0 |
 | `status` | varchar(20) | No | `PENDING`, `CONFIRMED` o `FAILED` |
 | `failure_reason` | varchar(30) | Sí | `SEATS_UNAVAILABLE`, `PAYMENT_DECLINED` o `BOOKING_EXPIRED`. Presente solo si el estado es `FAILED` |
 | `created_at` | timestamptz | No | Fecha de creación |
 | `expires_at` | timestamptz | No | Plazo de la saga |
+| `updated_at` | timestamptz | No | Cuándo se confirmó o falló. Hasta entonces, la fecha de creación |
 | `version` | bigint | No | Bloqueo optimista |
 
 </details>
@@ -657,9 +656,8 @@ erDiagram
 
 | Columna | Tipo | Nulo | Descripción |
 |---|---|---|---|
-| `booking_id` | bigint | No | Clave primaria y foránea a `booking.id` |
-| `seat_order` | integer | No | Clave primaria: posición en la petición |
-| `seat_id` | varchar(16) | No | Número de asiento |
+| `booking_id` | uuid | No | Clave primaria y foránea a `booking` |
+| `seat_number` | varchar(16) | No | Clave primaria: número de asiento |
 
 </details>
 
@@ -717,7 +715,7 @@ La respuesta trae todos los asientos de la función. Este ejemplo está recortad
 
    | Campo | Obligatorio | Reglas |
    |---|:---:|---|
-   | `bookingId` | ✅ | Hasta 64 caracteres |
+   | `bookingId` | ✅ | UUID. Si no lo es, el mensaje va directo al topic `-dlt` |
    | `userId` | ✅ | Hasta 64 caracteres |
    | `showId` | ✅ | Hasta 64 caracteres |
    | `seatIds` | ✅ | Al menos un asiento, de hasta 16 caracteres cada uno |
@@ -728,7 +726,7 @@ La respuesta trae todos los asientos de la función. Este ejemplo está recortad
 
    | Campo | Obligatorio | Reglas |
    |---|:---:|---|
-   | `bookingId` | ✅ | Hasta 64 caracteres |
+   | `bookingId` | ✅ | UUID. Si no lo es, el mensaje va directo al topic `-dlt` |
    | `paymentCompleted` | ✅ | `true` si se cobró, `false` si se rechazó |
    | `amount` | ✅ | Mayor que 0 |
 
@@ -833,7 +831,7 @@ stateDiagram-v2
 | ![LOCKED](docs/images/chip-locked.svg) | Apartado mientras se cobra |
 | ![RESERVED](docs/images/chip-reserved.svg) | Vendido |
 
-**Reposición de la demostración.** Las tres funciones de demostración solo tienen tres asientos libres cada una. Para que no se agoten, los que compra una reserva vuelven a `AVAILABLE` a los dos minutos.
+**Reposición de la demostración.** Las tres funciones de demostración solo tienen tres asientos libres cada una. Para que no se agoten, los que compra una reserva vuelven a `AVAILABLE` a los dos minutos, siempre que haya pasado también el plazo de la reserva.
 
 1. La reserva sigue `CONFIRMED` y no se publica ningún evento, porque su saga ya terminó.
 2. Solo afecta a las funciones de `app.demo-seats.show-ids`. Los asientos que la demostración carga ya ocupados no cambian.
@@ -846,9 +844,15 @@ stateDiagram-v2
 
 ```mermaid
 erDiagram
-    seat_reservation |o..o{ seat_inventory : "retiene (sin FK)"
+    show ||--o{ seat_inventory : tiene
+    seat_reservation |o--o{ seat_inventory : retiene
+    show {
+        varchar(64) show_id PK
+        varchar(64) theater_id
+        varchar(64) screen_id
+    }
     seat_reservation {
-        varchar(64) booking_id PK
+        uuid booking_id PK
         varchar(64) show_id
         bigint amount
         varchar(16) status
@@ -859,13 +863,11 @@ erDiagram
     }
     seat_inventory {
         bigint id PK
-        varchar(64) theater_id
-        varchar(64) show_id UK
+        varchar(64) show_id UK, FK
         varchar(16) seat_number UK
-        varchar(64) screen_id
         varchar(16) status
-        varchar(64) current_booking_id
-        timestamptz last_updated
+        uuid current_booking_id FK
+        timestamptz updated_at
     }
     outbox_event {
         bigint id PK
@@ -878,9 +880,24 @@ erDiagram
     }
 ```
 
-1. **`seat_inventory`**: una fila por asiento de cada función. La pareja `show_id` y `seat_number` es única.
-2. **`seat_reservation`**: resultado de cada reserva, también de las rechazadas. Evita procesar dos veces el mismo evento.
-3. **`outbox_event`**: eventos pendientes de enviar, ver [4.1.2](#412-envío-de-eventos).
+1. **`show`**: cada función, con su cine y su sala.
+2. **`seat_inventory`**: una fila por asiento de cada función. La pareja `show_id` y `seat_number` es única.
+3. **`seat_reservation`**: resultado de cada reserva, también de las rechazadas. Evita procesar dos veces el mismo evento.
+4. **`outbox_event`**: eventos pendientes de enviar, ver [4.1.2](#412-envío-de-eventos).
+
+> [!NOTE]
+> Para añadir asientos por SQL, crea antes la función en `show`. Los asientos que la demostración carga ocupados pertenecen a reservas que vencen en el año 9999, así que nunca se liberan.
+
+<details>
+<summary>📋 <b>Columnas de <code>show</code></b></summary>
+
+| Columna | Tipo | Nulo | Descripción |
+|---|---|---|---|
+| `show_id` | varchar(64) | No | Clave primaria: función |
+| `theater_id` | varchar(64) | No | Cine |
+| `screen_id` | varchar(64) | No | Sala |
+
+</details>
 
 <details>
 <summary>📋 <b>Columnas de <code>seat_inventory</code></b></summary>
@@ -888,13 +905,11 @@ erDiagram
 | Columna | Tipo | Nulo | Descripción |
 |---|---|---|---|
 | `id` | bigint, identidad | No | Clave primaria |
-| `theater_id` | varchar(64) | No | Cine |
-| `show_id` | varchar(64) | No | Función |
+| `show_id` | varchar(64) | No | Función. Clave foránea a `show` |
 | `seat_number` | varchar(16) | No | Número de asiento |
-| `screen_id` | varchar(64) | No | Sala |
 | `status` | varchar(16) | No | `AVAILABLE`, `LOCKED` (apartado) o `RESERVED` (vendido) |
-| `current_booking_id` | varchar(64) | Sí | Reserva que lo retiene. Nulo solo si está `AVAILABLE` |
-| `last_updated` | timestamptz | No | Último cambio |
+| `current_booking_id` | uuid | Sí | Reserva que lo retiene. Clave foránea a `seat_reservation`. Nulo solo si está `AVAILABLE` |
+| `updated_at` | timestamptz | No | Último cambio |
 
 </details>
 
@@ -903,9 +918,9 @@ erDiagram
 
 | Columna | Tipo | Nulo | Descripción |
 |---|---|---|---|
-| `booking_id` | varchar(64) | No | Clave primaria: código de la reserva |
-| `show_id` | varchar(64) | No | Función |
-| `amount` | bigint | No | Importe |
+| `booking_id` | uuid | No | Clave primaria: código de la reserva |
+| `show_id` | varchar(64) | No | Función pedida. No es clave foránea: también se guarda, rechazada, la reserva de una función que no existe |
+| `amount` | bigint | No | Importe en créditos enteros, mayor que 0 |
 | `status` | varchar(16) | No | `LOCKED`, `REJECTED`, `CONFIRMED` o `RELEASED` |
 | `failure_reason` | varchar(32) | Sí | Presente solo si es `REJECTED` o `RELEASED` |
 | `expires_at` | timestamptz | No | Cuándo se liberan los asientos si no se paga |
@@ -953,14 +968,14 @@ curl http://localhost:9393/actuator/health
 
    | Campo | Obligatorio | Reglas |
    |---|:---:|---|
-   | `bookingId` | ✅ | Hasta 64 caracteres |
+   | `bookingId` | ✅ | UUID. Si no lo es, el mensaje va directo al topic `-dlt` |
    | `status` | ✅ | `LOCKED`, `REJECTED`, `CONFIRMED` o `RELEASED` |
    | `amount` | ✅ | Mayor que 0 |
    | `reason` | Según `status` | Obligatorio con `REJECTED` o `RELEASED`; no se admite con los demás |
 
 2. **Configuración:** las dos propiedades de `app.kafka` deben ser mayores que 0.
 
-3. **Entidad `Payment`:** antes de guardar comprueba los campos obligatorios, que el código de la reserva no pase de 64 caracteres (aunque la columna admite 255) y que el importe sea mayor que 0.
+3. **Entidad `Payment`:** antes de guardar comprueba los campos obligatorios y que el importe sea mayor que 0.
 
 #### 4.4.4 Secuencia y estados de payment-service
 
@@ -1034,7 +1049,7 @@ stateDiagram-v2
 ```mermaid
 erDiagram
     payment {
-        varchar(255) booking_id PK
+        uuid booking_id PK
         bigint amount
         varchar(20) status
         timestamptz created_at
@@ -1059,8 +1074,8 @@ erDiagram
 
 | Columna | Tipo | Nulo | Descripción |
 |---|---|---|---|
-| `booking_id` | varchar(255) | No | Clave primaria: código de la reserva |
-| `amount` | bigint | No | Importe |
+| `booking_id` | uuid | No | Clave primaria: código de la reserva |
+| `amount` | bigint | No | Importe en créditos enteros, mayor que 0 |
 | `status` | varchar(20) | No | `COMPLETED`, `DECLINED`, `REFUNDED` o `CANCELLED` (se liberó antes de cobrar) |
 | `created_at`, `updated_at` | timestamptz | No | Fechas de creación y último cambio |
 

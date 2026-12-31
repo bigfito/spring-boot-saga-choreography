@@ -13,6 +13,7 @@ import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.OffsetAndMetadata;
 import org.apache.kafka.clients.producer.ProducerConfig;
+import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.apache.kafka.common.serialization.StringSerializer;
@@ -33,6 +34,7 @@ import org.springframework.kafka.core.ProducerFactory;
 import org.springframework.test.web.servlet.client.RestTestClient;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -75,7 +77,7 @@ class PaymentServiceIntegrationTest {
     @LocalServerPort
     private int port;
 
-    private final String bookingId = UUID.randomUUID().toString();
+    private final UUID bookingId = UUID.randomUUID();
     private Consumer<String, String> topicReader;
 
     @BeforeEach
@@ -179,6 +181,22 @@ class PaymentServiceIntegrationTest {
     }
 
     @Test
+    @DisplayName("An event whose booking id is not a UUID goes to the dead letter topic and is not charged")
+    void bookingIdThatIsNotAUuidIsNotCharged() {
+        long paymentsBefore = paymentRepository.count();
+        String event = """
+                {"bookingId": "not-a-uuid-%s", "status": "LOCKED", "amount": 500}""".formatted(bookingId);
+        var message = new ProducerRecord<Object, Object>(SEAT_RESERVED_TOPIC, bookingId.toString(), event);
+        message.headers().add("__TypeId__", SeatReservationEvent.class.getName().getBytes(StandardCharsets.UTF_8));
+        textTemplate().send(message).join();
+
+        awaitEverythingProcessed();
+        assertThat(messagesOfBooking(SEAT_RESERVED_TOPIC + DEAD_LETTER_SUFFIX))
+                .extracting(ConsumerRecord::value).containsExactly(event);
+        assertThat(paymentRepository.count()).isEqualTo(paymentsBefore);
+    }
+
+    @Test
     void neverStoresAnInvalidPayment() {
         assertThatThrownBy(() -> paymentRepository.save(new Payment(bookingId, -1, null)))
                 .hasStackTraceContaining("amount").hasStackTraceContaining("status");
@@ -206,15 +224,17 @@ class PaymentServiceIntegrationTest {
 
     private void send(SeatReservationStatus status, long amount) {
         FailureReason reason = status == SeatReservationStatus.RELEASED ? FailureReason.BOOKING_EXPIRED : null;
-        kafkaTemplate.send(SEAT_RESERVED_TOPIC, bookingId, new SeatReservationEvent(bookingId, status, amount, reason))
+        kafkaTemplate.send(SEAT_RESERVED_TOPIC, bookingId.toString(), new SeatReservationEvent(bookingId, status, amount, reason))
                 .join();
     }
 
     private void sendRaw(String message) {
-        new KafkaTemplate<>(producerFactory,
-                Map.of(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, StringSerializer.class))
-                .send(SEAT_RESERVED_TOPIC, bookingId, message)
-                .join();
+        textTemplate().send(SEAT_RESERVED_TOPIC, bookingId.toString(), message).join();
+    }
+
+    private KafkaTemplate<Object, Object> textTemplate() {
+        return new KafkaTemplate<>(producerFactory,
+                Map.of(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, StringSerializer.class));
     }
 
     private Payment payment() {
@@ -238,7 +258,7 @@ class PaymentServiceIntegrationTest {
 
     private List<BookingPaymentEvent> publishedPayments() {
         List<ConsumerRecord<String, String>> messages = messagesOfBooking(PAYMENT_EVENTS_TOPIC);
-        assertThat(messages).allSatisfy(message -> assertThat(message.key()).isEqualTo(bookingId));
+        assertThat(messages).allSatisfy(message -> assertThat(message.key()).isEqualTo(bookingId.toString()));
         return messages.stream()
                 .map(message -> jsonMapper.readValue(message.value(), BookingPaymentEvent.class))
                 .toList();
@@ -253,7 +273,7 @@ class PaymentServiceIntegrationTest {
         List<ConsumerRecord<String, String>> messages = new ArrayList<>();
         while (partitions.stream().anyMatch(p -> topicReader.position(p) < endOffsets.get(p))) {
             for (ConsumerRecord<String, String> message : topicReader.poll(Duration.ofMillis(200))) {
-                if (message.value().contains(bookingId)) {
+                if (message.value().contains(bookingId.toString())) {
                     messages.add(message);
                 }
             }

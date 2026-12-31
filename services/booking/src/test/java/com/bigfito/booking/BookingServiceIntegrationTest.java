@@ -84,7 +84,7 @@ class BookingServiceIntegrationTest {
         assertThat(findBooking(bookingId)).isEqualTo(new BookingResponse(bookingId, "PENDING", null));
         BookingCreatedEvent event = jsonMapper.readValue(
                 awaitMessage(MOVIE_BOOKING_EVENTS_TOPIC, bookingId), BookingCreatedEvent.class);
-        assertThat(event.bookingId()).isEqualTo(bookingId);
+        assertThat(event.bookingId()).hasToString(bookingId);
         assertThat(event.showId()).isEqualTo("show-1");
         assertThat(event.userId()).isEqualTo("user-1");
         assertThat(event.seatIds()).containsExactly("B2", "A1");
@@ -194,7 +194,7 @@ class BookingServiceIntegrationTest {
     }
 
     private Booking storedBooking(String bookingId) {
-        return bookingRepository.findByBookingCode(bookingId).orElseThrow();
+        return bookingRepository.findById(UUID.fromString(bookingId)).orElseThrow();
     }
 
     private void awaitStatus(String bookingId, String status) {
@@ -210,7 +210,7 @@ class BookingServiceIntegrationTest {
 
     private void send(String bookingId, SeatReservationStatus status, FailureReason reason) {
         kafkaTemplate.send(SEAT_RESERVED_TOPIC, PARTITION, bookingId,
-                new SeatReservationEvent(bookingId, status, 500, reason)).join();
+                new SeatReservationEvent(UUID.fromString(bookingId), status, 500, reason)).join();
     }
 
     private void sendText(String key, String text) {

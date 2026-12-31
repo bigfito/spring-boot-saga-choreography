@@ -25,14 +25,14 @@ class OutboxBookingEventPublisherTest {
     private OutboxBookingEventPublisher publisher;
 
     @Test
-    @DisplayName("Publishes the BookingCreatedEvent to the movie booking topic with the booking code as key")
+    @DisplayName("Publishes the BookingCreatedEvent to the movie booking topic with the booking id as key")
     void publishesBookingCreatedEvent() {
         Booking booking = new Booking("show-1", "user-1", List.of("B2", "A1"), 500, Duration.ofMinutes(2));
 
         publisher.publish(booking);
 
-        verify(outboxPublisher).publish(MOVIE_BOOKING_EVENTS_TOPIC, booking.getBookingCode(),
-                new BookingCreatedEvent(booking.getBookingCode(), "user-1", "show-1", List.of("B2", "A1"),
+        verify(outboxPublisher).publish(MOVIE_BOOKING_EVENTS_TOPIC, booking.getBookingId().toString(),
+                new BookingCreatedEvent(booking.getBookingId(), "user-1", "show-1", List.of("B2", "A1"),
                         500, booking.getExpiresAt()));
     }
 }

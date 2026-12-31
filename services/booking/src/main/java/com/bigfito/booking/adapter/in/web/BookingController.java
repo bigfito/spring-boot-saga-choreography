@@ -36,7 +36,7 @@ public class BookingController {
     @GetMapping("/bookings/{reservationId}")
     public BookingResponse findBooking(
             @PathVariable @UUID(letterCase = UUID.LetterCase.LOWER_CASE) String reservationId) {
-        return BookingResponse.from(bookingService.findBooking(reservationId));
+        return BookingResponse.from(bookingService.findBooking(java.util.UUID.fromString(reservationId)));
     }
 
     private static URI bookingUri(String reservationId) {

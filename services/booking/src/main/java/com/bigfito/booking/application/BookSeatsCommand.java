@@ -5,5 +5,5 @@ import java.util.List;
 /**
  * Command to request a new seat booking.
  */
-public record BookSeatsCommand(String showId, List<String> seatIds, String userId, long amount) {
+public record BookSeatsCommand(String showId, List<String> seatNumbers, String userId, long amount) {
 }

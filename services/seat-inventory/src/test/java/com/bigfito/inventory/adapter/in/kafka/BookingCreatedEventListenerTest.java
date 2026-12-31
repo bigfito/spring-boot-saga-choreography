@@ -12,6 +12,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -20,6 +21,8 @@ import static org.mockito.Mockito.verify;
 
 @ExtendWith(MockitoExtension.class)
 class BookingCreatedEventListenerTest {
+
+    private static final UUID BOOKING_ID = UUID.randomUUID();
 
     @Mock
     private SeatInventoryService seatInventoryService;
@@ -30,18 +33,18 @@ class BookingCreatedEventListenerTest {
     @DisplayName("Translates BookingCreatedEvent into ReserveSeatsCommand")
     void translatesEventToCommand() {
         Instant expiresAt = Instant.parse("2026-12-31T20:00:00Z");
-        var event = new BookingCreatedEvent("b1", "user-1", "show-1", List.of("A1", "A2"), 1000, expiresAt);
+        var event = new BookingCreatedEvent(BOOKING_ID, "user-1", "show-1", List.of("A1", "A2"), 1000, expiresAt);
 
         listener.consume(event);
 
         verify(seatInventoryService).holdSeats(
-                new ReserveSeatsCommand("b1", "show-1", List.of("A1", "A2"), 1000, expiresAt));
+                new ReserveSeatsCommand(BOOKING_ID, "show-1", List.of("A1", "A2"), 1000, expiresAt));
     }
 
     @Test
     @DisplayName("Lets errors reach the shared Kafka error handler")
     void propagatesErrors() {
-        var event = new BookingCreatedEvent("b1", "user-1", "show-1", List.of("A1"), 1000, Instant.now());
+        var event = new BookingCreatedEvent(BOOKING_ID, "user-1", "show-1", List.of("A1"), 1000, Instant.now());
         var failure = new IllegalStateException("database error");
         doThrow(failure).when(seatInventoryService).holdSeats(any());
 

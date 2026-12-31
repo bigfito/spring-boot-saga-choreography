@@ -12,6 +12,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.util.UUID;
+
 import static com.bigfito.messaging.kafka.SagaTopics.PAYMENT_EVENTS_TOPIC;
 import static org.mockito.Mockito.verify;
 
@@ -27,9 +29,11 @@ class OutboxPaymentEventPublisherTest {
     @CsvSource({"COMPLETED, true", "DECLINED, false"})
     @DisplayName("Publishes the payment outcome to the payment events topic with the booking id as key")
     void publishesPaymentOutcome(PaymentStatus status, boolean expectedPaid) {
-        publisher.publish(new Payment("b1", 500, status));
+        UUID bookingId = UUID.randomUUID();
 
-        verify(outboxPublisher).publish(PAYMENT_EVENTS_TOPIC, "b1",
-                new BookingPaymentEvent("b1", expectedPaid, 500));
+        publisher.publish(new Payment(bookingId, 500, status));
+
+        verify(outboxPublisher).publish(PAYMENT_EVENTS_TOPIC, bookingId.toString(),
+                new BookingPaymentEvent(bookingId, expectedPaid, 500));
     }
 }

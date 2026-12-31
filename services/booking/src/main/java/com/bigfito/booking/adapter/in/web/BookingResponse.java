@@ -11,7 +11,7 @@ public record BookingResponse(String reservationId, String status, String failur
 
     public static BookingResponse from(Booking booking) {
         var reason = booking.getFailureReason();
-        return new BookingResponse(booking.getBookingCode(), booking.getStatus().name(),
+        return new BookingResponse(booking.getBookingId().toString(), booking.getStatus().name(),
                 reason == null ? null : reason.name());
     }
 }

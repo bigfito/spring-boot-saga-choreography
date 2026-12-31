@@ -11,6 +11,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
 import java.util.List;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
@@ -28,9 +29,9 @@ class ShowControllerTest {
     @Test
     @DisplayName("Returns the status of each seat without the booking that holds it")
     void returnsTheSeats() {
-        Seat held = new Seat("T1", "show", "A2", "S1");
-        held.lockFor("b1");
-        when(seatQueryService.seatsOf("show")).thenReturn(List.of(new Seat("T1", "show", "A1", "S1"), held));
+        Seat held = new Seat("show", "A2");
+        held.lockFor(UUID.randomUUID());
+        when(seatQueryService.seatsOf("show")).thenReturn(List.of(new Seat("show", "A1"), held));
 
         assertThat(mvc.get().uri(URL, "show")).hasStatusOk().bodyJson().isStrictlyEqualTo("""
                 {"showId": "show", "seats": [

@@ -14,6 +14,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.UUID;
 
 import static com.bigfito.messaging.kafka.SagaTopics.MOVIE_BOOKING_EVENTS_TOPIC;
 import static com.bigfito.messaging.kafka.SagaTopics.SEAT_RESERVED_TOPIC;
@@ -29,10 +30,11 @@ public class PaymentOutageSimulator implements OutageSimulator {
 
     @Override
     public List<SagaEntry> play(String bookingId, String showId, List<String> seatIds, long amount) {
+        UUID id = UUID.fromString(bookingId);
         Instant expiresAt = Instant.now().plus(BOOKING_EXPIRATION).truncatedTo(ChronoUnit.MILLIS);
-        var created = new BookingCreatedEvent(bookingId, "showcase-visitor", showId, seatIds, amount, expiresAt);
-        var locked = new SeatReservationEvent(bookingId, SeatReservationStatus.LOCKED, amount, null);
-        var released = new SeatReservationEvent(bookingId, SeatReservationStatus.RELEASED, amount,
+        var created = new BookingCreatedEvent(id, "showcase-visitor", showId, seatIds, amount, expiresAt);
+        var locked = new SeatReservationEvent(id, SeatReservationStatus.LOCKED, amount, null);
+        var released = new SeatReservationEvent(id, SeatReservationStatus.RELEASED, amount,
                 FailureReason.BOOKING_EXPIRED);
         return List.of(
                 new SagaEntry(SagaStep.BOOKING_CREATED, new SagaMessage(MOVIE_BOOKING_EVENTS_TOPIC, created)),

@@ -179,7 +179,7 @@ class PagesTest {
     @DisplayName("The event of a step is shown with its fields, without the empty ones")
     void showsTheEvent() {
         book();
-        var event = new BookingCreatedEvent(bookingId, "showcase-visitor", "SHOW_101", List.of("A1", "A2"), 2000,
+        var event = new BookingCreatedEvent(UUID.fromString(bookingId), "showcase-visitor", "SHOW_101", List.of("A1", "A2"), 2000,
                 Instant.parse("2027-01-01T10:00:00Z"));
         sagaService.bookingCreated(bookingId, "SHOW_101", List.of("A1", "A2"), 2000,
                 new SagaMessage("movie-booking-events", event));

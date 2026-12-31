@@ -85,16 +85,16 @@ class ShowcaseIntegrationTest {
         KafkaTemplate<String, Object> services = new KafkaTemplate<>(servicesProducer());
         // An event that this service cannot read must not stop the next ones.
         services.send(MOVIE_BOOKING_EVENTS_TOPIC, bookingId, Map.of("unknown", true)).get(10, TimeUnit.SECONDS);
-        services.send(MOVIE_BOOKING_EVENTS_TOPIC, bookingId, new BookingCreatedEvent(bookingId, "someone",
+        services.send(MOVIE_BOOKING_EVENTS_TOPIC, bookingId, new BookingCreatedEvent(UUID.fromString(bookingId), "someone",
                 "SHOW_101", List.of("A1"), 1000, Instant.now())).get(10, TimeUnit.SECONDS);
         await().atMost(TIMEOUT).until(() -> get("").statusCode() == 200);
         CompletableFuture<String> events = CompletableFuture.supplyAsync(() -> get("/events").body());
 
         services.send(SEAT_RESERVED_TOPIC, bookingId,
-                new SeatReservationEvent(bookingId, SeatReservationStatus.LOCKED, 1000, null));
-        services.send(PAYMENT_EVENTS_TOPIC, bookingId, new BookingPaymentEvent(bookingId, true, 1000));
+                new SeatReservationEvent(UUID.fromString(bookingId), SeatReservationStatus.LOCKED, 1000, null));
+        services.send(PAYMENT_EVENTS_TOPIC, bookingId, new BookingPaymentEvent(UUID.fromString(bookingId), true, 1000));
         services.send(SEAT_RESERVED_TOPIC, bookingId,
-                new SeatReservationEvent(bookingId, SeatReservationStatus.CONFIRMED, 1000, null));
+                new SeatReservationEvent(UUID.fromString(bookingId), SeatReservationStatus.CONFIRMED, 1000, null));
 
         // The stream closes by itself when the saga ends.
         assertThat(events.get(TIMEOUT.toSeconds(), TimeUnit.SECONDS))

@@ -5,6 +5,7 @@ import com.bigfito.inventory.domain.Seat;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Outbound port for loading seats.
@@ -22,11 +23,12 @@ public interface SeatRepository {
     /**
      * Locks and returns every seat held by the given bookings, ordered by {@code id}.
      */
-    List<Seat> findSeatsOfBookingsForUpdate(Collection<String> bookingIds);
+    List<Seat> findSeatsOfBookingsForUpdate(Collection<UUID> bookingIds);
 
     /**
      * Locks and returns the seats of the shows that a booking bought before {@code soldBefore}, ordered by {@code id}.
-     * The seats that the demo data loads as sold are left out, because no booking bought them.
+     * The deadline of the booking must have passed too. The seats that the demo data loads as sold are left out
+     * because their bookings never expire.
      */
     List<Seat> findSoldSeatsForUpdate(Collection<String> showIds, Instant soldBefore);
 

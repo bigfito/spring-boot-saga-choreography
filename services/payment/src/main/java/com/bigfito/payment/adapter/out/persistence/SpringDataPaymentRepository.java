@@ -7,11 +7,12 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 
 import java.util.Optional;
+import java.util.UUID;
 
-public interface SpringDataPaymentRepository extends JpaRepository<Payment, String>, PaymentRepository {
+public interface SpringDataPaymentRepository extends JpaRepository<Payment, UUID>, PaymentRepository {
 
     @Override
-    boolean existsById(String bookingId);
+    boolean existsById(UUID bookingId);
 
     @Override
     Payment save(Payment payment);
@@ -19,5 +20,5 @@ public interface SpringDataPaymentRepository extends JpaRepository<Payment, Stri
     /** Loads the payment to change it: other transactions wait until this one ends. */
     @Override
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    Optional<Payment> findForUpdateByBookingId(String bookingId);
+    Optional<Payment> findForUpdateByBookingId(UUID bookingId);
 }

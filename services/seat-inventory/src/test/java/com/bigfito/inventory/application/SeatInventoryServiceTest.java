@@ -23,6 +23,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
 import static com.bigfito.inventory.domain.ReservationFailureReason.BOOKING_EXPIRED;
 import static com.bigfito.inventory.domain.ReservationFailureReason.PAYMENT_DECLINED;
@@ -42,7 +43,7 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class SeatInventoryServiceTest {
 
-    private static final String BOOKING_ID = "b1";
+    private static final UUID BOOKING_ID = UUID.randomUUID();
     private static final String SHOW_ID = "show";
     private static final long AMOUNT = 500;
 
@@ -231,7 +232,7 @@ class SeatInventoryServiceTest {
     }
 
     private static Seat seat(String number, SeatStatus status) {
-        var seat = new Seat("theater", SHOW_ID, number, "screen");
+        var seat = new Seat(SHOW_ID, number);
         if (status != SeatStatus.AVAILABLE) {
             seat.lockFor(BOOKING_ID);
         }

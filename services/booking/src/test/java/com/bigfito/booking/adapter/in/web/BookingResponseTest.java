@@ -16,7 +16,7 @@ class BookingResponseTest {
     @Test
     void mapsAPendingBookingWithoutReason() {
         assertThat(BookingResponse.from(booking))
-                .isEqualTo(new BookingResponse(booking.getBookingCode(), "PENDING", null));
+                .isEqualTo(new BookingResponse(booking.getBookingId().toString(), "PENDING", null));
     }
 
     @Test
@@ -24,6 +24,6 @@ class BookingResponseTest {
         booking.fail(BookingFailureReason.SEATS_UNAVAILABLE);
 
         assertThat(BookingResponse.from(booking))
-                .isEqualTo(new BookingResponse(booking.getBookingCode(), "FAILED", "SEATS_UNAVAILABLE"));
+                .isEqualTo(new BookingResponse(booking.getBookingId().toString(), "FAILED", "SEATS_UNAVAILABLE"));
     }
 }

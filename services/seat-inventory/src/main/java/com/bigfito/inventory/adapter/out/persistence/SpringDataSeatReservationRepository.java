@@ -10,6 +10,7 @@ import org.springframework.data.jpa.repository.Query;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * The status of a reservation can only be trusted while its row is locked. Hibernate does not refresh an entity that
@@ -17,10 +18,10 @@ import java.util.Optional;
  * do not call {@code findById} before them.
  */
 public interface SpringDataSeatReservationRepository
-        extends JpaRepository<SeatReservation, String>, SeatReservationRepository {
+        extends JpaRepository<SeatReservation, UUID>, SeatReservationRepository {
 
     @Override
-    boolean existsById(String bookingId);
+    boolean existsById(UUID bookingId);
 
     @Override
     SeatReservation save(SeatReservation reservation);
@@ -29,7 +30,7 @@ public interface SpringDataSeatReservationRepository
     @Override
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select r from SeatReservation r where r.bookingId = :bookingId")
-    Optional<SeatReservation> findForUpdate(String bookingId);
+    Optional<SeatReservation> findForUpdate(UUID bookingId);
 
     /** Skips the reservations another transaction is changing: a payment event or another instance of this job. */
     @Override

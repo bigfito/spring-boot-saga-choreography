@@ -5,12 +5,13 @@ import com.bigfito.booking.domain.Booking;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.Optional;
+import java.util.UUID;
 
-public interface SpringDataBookingRepository extends JpaRepository<Booking, Long>, BookingRepository {
+public interface SpringDataBookingRepository extends JpaRepository<Booking, UUID>, BookingRepository {
 
     @Override
     Booking save(Booking booking);
 
     @Override
-    Optional<Booking> findByBookingCode(String bookingCode);
+    Optional<Booking> findById(UUID bookingId);
 }

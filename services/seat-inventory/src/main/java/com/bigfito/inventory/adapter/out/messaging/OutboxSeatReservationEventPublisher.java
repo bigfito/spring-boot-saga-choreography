@@ -24,7 +24,7 @@ public class OutboxSeatReservationEventPublisher implements SeatReservationEvent
 
     @Override
     public void publish(SeatReservation reservation) {
-        outboxPublisher.publish(SEAT_RESERVED_TOPIC, reservation.getBookingId(), toEvent(reservation));
+        outboxPublisher.publish(SEAT_RESERVED_TOPIC, reservation.getBookingId().toString(), toEvent(reservation));
     }
 
     static SeatReservationEvent toEvent(SeatReservation reservation) {

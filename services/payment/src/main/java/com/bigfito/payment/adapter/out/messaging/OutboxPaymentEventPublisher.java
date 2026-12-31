@@ -22,7 +22,7 @@ public class OutboxPaymentEventPublisher implements PaymentEventPublisher {
     @Override
     public void publish(Payment payment) {
         boolean paid = payment.getStatus() == PaymentStatus.COMPLETED;
-        outboxPublisher.publish(PAYMENT_EVENTS_TOPIC, payment.getBookingId(),
+        outboxPublisher.publish(PAYMENT_EVENTS_TOPIC, payment.getBookingId().toString(),
                 new BookingPaymentEvent(payment.getBookingId(), paid, payment.getAmount()));
     }
 }

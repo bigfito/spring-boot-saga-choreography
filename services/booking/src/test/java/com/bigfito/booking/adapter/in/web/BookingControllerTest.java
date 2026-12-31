@@ -23,6 +23,7 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -42,7 +43,7 @@ class BookingControllerTest {
 
     private static final String BOOK_SEAT = "/booking-service/bookSeat";
     private static final String BOOKING = "/booking-service/bookings/{reservationId}";
-    private static final String UNKNOWN_CODE = "5fc00084-88dc-4a24-a92a-07beda207015";
+    private static final UUID UNKNOWN_ID = UUID.fromString("5fc00084-88dc-4a24-a92a-07beda207015");
     private static final String VALID_BODY = """
             {"showId": "show-1", "seatIds": ["A1", "A2"], "userId": "user-1", "amount": 500}""";
 
@@ -52,7 +53,7 @@ class BookingControllerTest {
     private BookingService bookingService;
 
     private final Booking booking = new Booking("show-1", "user-1", List.of("A1", "A2"), 500, Duration.ofMinutes(2));
-    private final String bookingCode = booking.getBookingCode();
+    private final String reservationId = booking.getBookingId().toString();
 
     @Test
     void acceptsABookingAndTellsWhereToFollowIt() {
@@ -61,8 +62,8 @@ class BookingControllerTest {
         MvcTestResult result = post(VALID_BODY);
 
         assertThat(result).hasStatus(HttpStatus.ACCEPTED)
-                .hasHeader(HttpHeaders.LOCATION, "http://localhost/booking-service/bookings/" + bookingCode);
-        assertThat(result).bodyJson().extractingPath("$.reservationId").isEqualTo(bookingCode);
+                .hasHeader(HttpHeaders.LOCATION, "http://localhost/booking-service/bookings/" + reservationId);
+        assertThat(result).bodyJson().extractingPath("$.reservationId").isEqualTo(reservationId);
         assertThat(result).bodyJson().extractingPath("$.status").isEqualTo("PENDING");
         verify(bookingService).bookSeats(new BookSeatsCommand("show-1", List.of("A1", "A2"), "user-1", 500));
     }
@@ -77,7 +78,7 @@ class BookingControllerTest {
                  "showId": "show-1", "seatIds": ["A1"], "userId": "user-1", "amount": 500}""".formatted("x".repeat(65)));
 
         assertThat(result).hasStatus(HttpStatus.ACCEPTED);
-        assertThat(result).bodyJson().extractingPath("$.reservationId").isEqualTo(bookingCode);
+        assertThat(result).bodyJson().extractingPath("$.reservationId").isEqualTo(reservationId);
     }
 
     @ParameterizedTest(name = "{0}: {1}")
@@ -110,9 +111,9 @@ class BookingControllerTest {
     @Test
     void returnsTheStatusAndFailureReasonOfABooking() {
         booking.fail(BookingFailureReason.PAYMENT_DECLINED);
-        when(bookingService.findBooking(bookingCode)).thenReturn(booking);
+        when(bookingService.findBooking(booking.getBookingId())).thenReturn(booking);
 
-        MvcTestResult result = mvc.get().uri(BOOKING, bookingCode).with(credentials()).exchange();
+        MvcTestResult result = mvc.get().uri(BOOKING, reservationId).with(credentials()).exchange();
 
         assertThat(result).hasStatusOk();
         assertThat(result).bodyJson().extractingPath("$.status").isEqualTo("FAILED");
@@ -121,9 +122,9 @@ class BookingControllerTest {
 
     @Test
     void answers404ForAnUnknownBooking() {
-        when(bookingService.findBooking(UNKNOWN_CODE)).thenThrow(new BookingNotFoundException(UNKNOWN_CODE));
+        when(bookingService.findBooking(UNKNOWN_ID)).thenThrow(new BookingNotFoundException(UNKNOWN_ID));
 
-        MvcTestResult result = mvc.get().uri(BOOKING, UNKNOWN_CODE).with(credentials()).exchange();
+        MvcTestResult result = mvc.get().uri(BOOKING, UNKNOWN_ID).with(credentials()).exchange();
 
         assertThat(result).hasStatus(HttpStatus.NOT_FOUND).hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
         assertThat(result).bodyJson().extractingPath("$.errorCode").isEqualTo("BOOKING_NOT_FOUND");
@@ -142,9 +143,9 @@ class BookingControllerTest {
 
     @Test
     void hidesTheDetailsOfAnUnexpectedError() {
-        when(bookingService.findBooking(bookingCode)).thenThrow(new IllegalStateException("secret detail"));
+        when(bookingService.findBooking(booking.getBookingId())).thenThrow(new IllegalStateException("secret detail"));
 
-        MvcTestResult result = mvc.get().uri(BOOKING, bookingCode).with(credentials()).exchange();
+        MvcTestResult result = mvc.get().uri(BOOKING, reservationId).with(credentials()).exchange();
 
         assertThat(result).hasStatus(HttpStatus.INTERNAL_SERVER_ERROR);
         assertThat(result).bodyJson().extractingPath("$.errorCode").isEqualTo("INTERNAL_ERROR");
@@ -163,8 +164,8 @@ class BookingControllerTest {
     void requiresCredentials() {
         assertThat(mvc.post().uri(BOOK_SEAT).contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
                 .hasStatus(HttpStatus.UNAUTHORIZED);
-        assertThat(mvc.get().uri(BOOKING, bookingCode)).hasStatus(HttpStatus.UNAUTHORIZED);
-        assertThat(mvc.get().uri(BOOKING, bookingCode).with(httpBasic(USERNAME, "wrong")))
+        assertThat(mvc.get().uri(BOOKING, reservationId)).hasStatus(HttpStatus.UNAUTHORIZED);
+        assertThat(mvc.get().uri(BOOKING, reservationId).with(httpBasic(USERNAME, "wrong")))
                 .hasStatus(HttpStatus.UNAUTHORIZED);
         verifyNoInteractions(bookingService);
     }

@@ -17,6 +17,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Instant;
+import java.util.UUID;
 
 import static com.bigfito.messaging.kafka.SagaTopics.SEAT_RESERVED_TOPIC;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -24,6 +25,8 @@ import static org.mockito.Mockito.verify;
 
 @ExtendWith(MockitoExtension.class)
 class OutboxSeatReservationEventPublisherTest {
+
+    private static final UUID BOOKING_ID = UUID.randomUUID();
 
     @Mock
     private OutboxPublisher outboxPublisher;
@@ -49,23 +52,23 @@ class OutboxSeatReservationEventPublisherTest {
     @Test
     @DisplayName("Publishes a LOCKED reservation without a failure reason")
     void publishesLockedReservation() {
-        SeatReservation locked = SeatReservation.locked("b1", "show-1", 500, Instant.now());
+        SeatReservation locked = SeatReservation.locked(BOOKING_ID, "show-1", 500, Instant.now());
 
         publisher.publish(locked);
 
-        verify(outboxPublisher).publish(SEAT_RESERVED_TOPIC, "b1",
-                new SeatReservationEvent("b1", SeatReservationStatus.LOCKED, 500, null));
+        verify(outboxPublisher).publish(SEAT_RESERVED_TOPIC, BOOKING_ID.toString(),
+                new SeatReservationEvent(BOOKING_ID, SeatReservationStatus.LOCKED, 500, null));
     }
 
     @Test
     @DisplayName("Publishes a REJECTED reservation with its translated failure reason")
     void publishesRejectedReservation() {
-        SeatReservation rejected = SeatReservation.rejected("b1", "show-1", 500, Instant.now(),
+        SeatReservation rejected = SeatReservation.rejected(BOOKING_ID, "show-1", 500, Instant.now(),
                 ReservationFailureReason.SEATS_UNAVAILABLE);
 
         publisher.publish(rejected);
 
-        verify(outboxPublisher).publish(SEAT_RESERVED_TOPIC, "b1",
-                new SeatReservationEvent("b1", SeatReservationStatus.REJECTED, 500, FailureReason.SEATS_UNAVAILABLE));
+        verify(outboxPublisher).publish(SEAT_RESERVED_TOPIC, BOOKING_ID.toString(),
+                new SeatReservationEvent(BOOKING_ID, SeatReservationStatus.REJECTED, 500, FailureReason.SEATS_UNAVAILABLE));
     }
 }

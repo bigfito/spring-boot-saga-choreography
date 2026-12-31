@@ -7,16 +7,15 @@ import jakarta.persistence.Id;
 import jakarta.persistence.PostLoad;
 import jakarta.persistence.PostPersist;
 import jakarta.persistence.Transient;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
-import jakarta.validation.constraints.Size;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.springframework.data.domain.Persistable;
 
 import java.time.Instant;
+import java.util.UUID;
 
 /**
  * Payment of a booking. There is at most one per booking.
@@ -28,12 +27,12 @@ import java.time.Instant;
 @Entity
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class Payment implements Persistable<String> {
+public class Payment implements Persistable<UUID> {
 
     @Id
-    @NotBlank
-    @Size(max = 64)
-    private String bookingId;
+    @NotNull
+    private UUID bookingId;
+    /** Whole credits, without decimals. */
     @Positive
     private long amount;
     @Enumerated(EnumType.STRING)
@@ -48,7 +47,7 @@ public class Payment implements Persistable<String> {
     @Getter(AccessLevel.NONE)
     private boolean stored;
 
-    public Payment(String bookingId, long amount, PaymentStatus status) {
+    public Payment(UUID bookingId, long amount, PaymentStatus status) {
         this.bookingId = bookingId;
         this.amount = amount;
         this.status = status;
@@ -62,7 +61,7 @@ public class Payment implements Persistable<String> {
     }
 
     @Override
-    public String getId() {
+    public UUID getId() {
         return bookingId;
     }
 

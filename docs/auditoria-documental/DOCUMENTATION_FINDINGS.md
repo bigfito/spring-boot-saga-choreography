@@ -298,8 +298,8 @@ Una ficha por causa, por orden de severidad. Las líneas se refieren a la versi�
 | Evidencia reproducible y fuentes en conflicto | No existe `.github` ni otra integración continua. |
 | Impacto y carácter bloqueante | La documentación puede separarse del código, como pasó con H-005. |
 | Recomendación y criterio de cierre | Añadir una comprobación automática. |
-| Estado y confianza justificada | **OPEN** · Alta |
-| Requisito, brecha, acción y cambio asociados | Requisito ninguno · Brecha [G-07](DOCUMENTATION_GAP_ANALYSIS.md) · Acción [A-06](DOCUMENTATION_REMEDIATION_PLAN.md) · Cambio ninguno |
+| Estado y confianza justificada | **FIXED** · Alta: ejecutado en GitHub. Corregido en una cuarta ronda, a petición del usuario. Los README se siguen escribiendo a mano |
+| Requisito, brecha, acción y cambio asociados | Requisito ninguno · Brecha [G-07](DOCUMENTATION_GAP_ANALYSIS.md) · Acción [A-06](DOCUMENTATION_REMEDIATION_PLAN.md) · Cambio [C-20](DOCUMENTATION_CHANGELOG.md) |
 
 ## H-024 · Fragmentos de un proyecto sin licencia
 

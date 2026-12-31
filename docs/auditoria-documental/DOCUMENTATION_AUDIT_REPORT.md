@@ -5,14 +5,14 @@
 **saga-choreography**, 31 de diciembre de 2026. Se ha comprobado si otra persona podría entender, arrancar, operar y mantener el proyecto solo con su documentación.
 
 - **Veredicto: READY FOR DELIVERY.**
-- **Puntuación:** 52,6 antes de corregir (Significant Remediation Required) y **95,5 después (Excellent)**.
-- **Hallazgos:** 24, ninguno crítico. 21 corregidos, 2 pendientes y uno aceptado.
+- **Puntuación:** 52,6 antes de corregir (Significant Remediation Required) y **96,5 después (Excellent)**.
+- **Hallazgos:** 24, ninguno crítico. 22 corregidos, uno pendiente y uno aceptado.
 - **Lo más grave, ya corregido:** una garantía falsa sobre el vencimiento de las reservas y la falta de una guía para actualizar una base con datos.
-- **Pendiente, sin bloquear:** decidir sobre los ADR y automatizar las comprobaciones.
+- **Pendiente, sin bloquear:** decidir sobre los ADR.
 
 La base era buena: datos, configuración, eventos y estados coincidían con el código. Los fallos venían sobre todo de que la descripción general no se actualizó al añadir la página web.
 
-Confianza alta en Windows, y media en Linux.
+Confianza alta en Windows. En Linux, alta en la compilación y las pruebas, y media en el arranque local.
 
 ## 2. Alcance
 
@@ -34,7 +34,7 @@ Los criterios de la puntuación se fijaron después de la revisión, no antes: c
 
 ### Audit Execution Governance
 
-Modalidad con subagentes: sí. Máximo autorizado: 2. Participantes distintos utilizados: 2, ambos de solo lectura y sin delegar. El responsable principal revisó arquitectura, seguridad, operación y trazabilidad, ejecutó todas las pruebas, decidió cada hallazgo e hizo todas las correcciones. En una segunda ronda, el usuario pidió corregir H-011, H-015 y H-020, que exigían tocar código y configuración, y en una tercera, la prueba de H-021.
+Modalidad con subagentes: sí. Máximo autorizado: 2. Participantes distintos utilizados: 2, ambos de solo lectura y sin delegar. El responsable principal revisó arquitectura, seguridad, operación y trazabilidad, ejecutó todas las pruebas, decidió cada hallazgo e hizo todas las correcciones. En una segunda ronda, el usuario pidió corregir H-011, H-015 y H-020, que exigían tocar código y configuración, en una tercera, la prueba de H-021, y en una cuarta, la automatización de H-023.
 
 | Momento | Decisión o cambio de autorización | Máximo vigente | Asignación, responsable y alcance | Estado o cancelación | Evidencia recibida |
 |---|---|---|---|---|---|
@@ -68,9 +68,9 @@ Modalidad con subagentes: sí. Máximo autorizado: 2. Participantes distintos ut
 | Diagramas | 10 | 14 criterios. Todos cumplidos | 10 → 14 de 14 | 0 | 71,4 → **100,0** |
 | Trazabilidad y decisiones | 10 | 8 criterios. Fallan: Decisiones con alternativas, estado y fecha ([H-022](DOCUMENTATION_FINDINGS.md#h-022--requisitos-y-decisiones-sin-historial)); Requisitos con identificador ([H-022](DOCUMENTATION_FINDINGS.md#h-022--requisitos-y-decisiones-sin-historial)) | 4 → 6 de 8 | 0 | 50,0 → **75,0** |
 | Calidad editorial | 5 | 6 criterios. Todos cumplidos | 4 → 6 de 6 | 0 | 66,7 → **100,0** |
-| Mantenibilidad | 5 | 5 criterios. Fallan: Un solo lugar por dato ([H-023](DOCUMENTATION_FINDINGS.md#h-023--mantenimiento-manual)); Comprobación automática de la documentación ([H-023](DOCUMENTATION_FINDINGS.md#h-023--mantenimiento-manual)) | 3 → 3 de 5 | 0 | 60,0 → **60,0** |
+| Mantenibilidad | 5 | 5 criterios. Fallan: Un solo lugar por dato ([H-023](DOCUMENTATION_FINDINGS.md#h-023--mantenimiento-manual)) | 3 → 4 de 5 | 0 | 60,0 → **80,0** |
 
-**Global: 52,6 → 95,5** (Excellent). Se calcula con los pesos originales, como suma de cada nota por su peso entre 100. No se ha excluido ningún criterio.
+**Global: 52,6 → 96,5** (Excellent). Se calcula con los pesos originales, como suma de cada nota por su peso entre 100. No se ha excluido ningún criterio.
 
 <details>
 <summary>Exactitud técnica</summary>
@@ -212,7 +212,7 @@ Modalidad con subagentes: sí. Máximo autorizado: 2. Participantes distintos ut
 | Aviso de sincronización entre idiomas | PASS | PASS | cabecera de los README |
 | API documentada desde el código | PASS | PASS | springdoc |
 | Un solo lugar por dato | FAIL | FAIL | [H-023](DOCUMENTATION_FINDINGS.md#h-023--mantenimiento-manual) |
-| Comprobación automática de la documentación | FAIL | FAIL | [H-023](DOCUMENTATION_FINDINGS.md#h-023--mantenimiento-manual) |
+| Comprobación automática de la documentación | FAIL | PASS | [H-023](DOCUMENTATION_FINDINGS.md#h-023--mantenimiento-manual), V-14 |
 
 </details>
 
@@ -224,7 +224,7 @@ Modalidad con subagentes: sí. Máximo autorizado: 2. Participantes distintos ut
 | HIGH | 2 | 2 | 0 | 0 |
 | MEDIUM | 9 | 9 | 0 | 0 |
 | LOW | 10 | 10 | 0 | 0 |
-| INFO | 3 | 0 | 2 | 1 |
+| INFO | 3 | 1 | 1 | 1 |
 
 Detalle en el [registro de hallazgos](DOCUMENTATION_FINDINGS.md).
 
@@ -299,11 +299,11 @@ No hay ADR. La sección 2.5 del README recoge diez decisiones vigentes, con lo q
 
 ## 14. Brechas documentales
 
-Siete, cinco de ellas cubiertas, incluidas las dos obligatorias. Ver el [análisis de brechas](DOCUMENTATION_GAP_ANALYSIS.md).
+Siete, seis de ellas cubiertas, incluidas las dos obligatorias. Ver el [análisis de brechas](DOCUMENTATION_GAP_ANALYSIS.md).
 
 ## 15. Correcciones aplicadas
 
-Diecinueve cambios, en la [bitácora](DOCUMENTATION_CHANGELOG.md): quince de documentación, tres en código y configuración que no alteran el comportamiento, y una prueba nueva.
+Veinte cambios, en la [bitácora](DOCUMENTATION_CHANGELOG.md): quince de documentación, tres en código y configuración que no alteran el comportamiento, una prueba nueva y la automatización.
 
 ## 16. Resultados de validación
 
@@ -322,11 +322,12 @@ Diecinueve cambios, en la [bitácora](DOCUMENTATION_CHANGELOG.md): quince de doc
 | V-11 | `mvn verify` | Tras la tercera ronda | Ejecución | 267 pruebas sin fallos en los cinco módulos | Ninguno |
 | V-12 | `GET /v3/api-docs`: respuestas, esquema de error y campos obligatorios | Servicio arrancado por la prueba de integración | Ejecución | Declara 400, 401, 404 y 500, y `amount` como obligatorio | No declara 405 ni 415. Están en el README |
 | V-13 | Parar PostgreSQL con eventos en camino y volver a arrancarlo | `payment-service` con contenedores propios | Ejecución | Tras más de cuatro intentos, cobra y reembolsa en orden, sin nada en `-dlt`. Sin los reintentos ilimitados, la prueba falla | Probado en un servicio: la política es común a los tres |
+| V-14 | `mvn verify` y `check_docs.py` en GitHub Actions | Ubuntu 24.04, Java 25, [ejecución](https://github.com/bigfito/spring-boot-saga-choreography/actions/runs/53051929691) | Ejecución | Las dos tareas en verde. En local, el comprobador detecta siete errores hechos a propósito | No revisa enlaces externos, el dibujo de los diagramas ni el sentido de la traducción |
 
 ## 17. Limitaciones conocidas
 
 1. **Independencia.** El responsable de la auditoría escribió antes gran parte de esta documentación. Los dos revisores la leyeron sin conocer sus sospechas, pero son del mismo tipo de sistema.
-2. **Linux.** Se probó solo el arranque de Kafka, en WSL.
+2. **Linux.** Las pruebas pasan en WSL y en GitHub Actions. De la guía de arranque solo se probó Kafka, en WSL.
 3. **Sin ejecutar:** IntelliJ IDEA, carga y borrado de topics en Windows.
 
 Ninguna impide el veredicto para el uso previsto.
@@ -336,11 +337,11 @@ Ninguna impide el veredicto para el uso previsto.
 - Ningún bloqueo.
 - **Aceptado:** fragmentos de un proyecto sin licencia ([H-024](DOCUMENTATION_FINDINGS.md#h-024--fragmentos-de-un-proyecto-sin-licencia)).
 - **Pendiente de decisión:** requisitos y ADR ([H-022](DOCUMENTATION_FINDINGS.md#h-022--requisitos-y-decisiones-sin-historial)).
-- **Vigilar:** los dos README pueden volver a separarse del código ([H-023](DOCUMENTATION_FINDINGS.md#h-023--mantenimiento-manual)).
+- **Vigilar:** la comprobación automática compara la estructura y los comandos de los dos README, no su sentido ni si coinciden con el código ([H-023](DOCUMENTATION_FINDINGS.md#h-023--mantenimiento-manual)).
 
 ## 19. Acciones recomendadas
 
-1. Automatizar las comprobaciones y decidir sobre los ADR.
+1. Decidir si se quieren ADR.
 
 Detalle en el [plan](DOCUMENTATION_REMEDIATION_PLAN.md).
 
@@ -352,6 +353,6 @@ Los criterios esenciales están demostrados: la instalación se reproduce (V-01)
 
 Antes de fusionar, el veredicto era READY WITH CONDITIONS. Su última condición, llevar las correcciones a `main`, se cierra con el commit que incluye este informe.
 
-Los hallazgos abiertos ([H-022](DOCUMENTATION_FINDINGS.md#h-022--requisitos-y-decisiones-sin-historial) y [H-023](DOCUMENTATION_FINDINGS.md#h-023--mantenimiento-manual)) son mejoras, no condiciones.
+El único hallazgo abierto ([H-022](DOCUMENTATION_FINDINGS.md#h-022--requisitos-y-decisiones-sin-historial)) es una mejora, no una condición.
 
 La auditoría está **completa** para el alcance acordado.

@@ -1,13 +1,10 @@
-package com.bigfito.payment.service;
+package com.bigfito.payment.application;
 
-import com.bigfito.events.BookingPaymentEvent;
-import com.bigfito.events.FailureReason;
-import com.bigfito.events.SeatReservationEvent;
-import com.bigfito.events.SeatReservationStatus;
-import com.bigfito.messaging.outbox.OutboxPublisher;
-import com.bigfito.payment.entity.Payment;
-import com.bigfito.payment.entity.PaymentStatus;
-import com.bigfito.payment.repository.PaymentRepository;
+import com.bigfito.payment.application.port.PaymentEventPublisher;
+import com.bigfito.payment.application.port.PaymentGateway;
+import com.bigfito.payment.application.port.PaymentRepository;
+import com.bigfito.payment.domain.Payment;
+import com.bigfito.payment.domain.PaymentStatus;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -21,7 +18,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.Optional;
 
-import static com.bigfito.messaging.kafka.KafkaConstants.PAYMENT_EVENTS_TOPIC;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
@@ -33,39 +29,43 @@ import static org.mockito.Mockito.when;
 class PaymentServiceTest {
 
     private static final String BOOKING_ID = "b1";
+    private static final long AMOUNT = 500;
 
     @Mock
     private PaymentRepository paymentRepository;
     @Mock
-    private OutboxPublisher outboxPublisher;
+    private PaymentGateway paymentGateway;
+    @Mock
+    private PaymentEventPublisher paymentEventPublisher;
     @InjectMocks
     private PaymentService paymentService;
 
-    @ParameterizedTest(name = "{0} -> {1}")
-    @CsvSource({"1, COMPLETED", "1999, COMPLETED", "2000, COMPLETED", "2001, DECLINED"})
-    @DisplayName("Charges up to the limit, declines above it and publishes the result")
-    void chargesUpToTheLimit(long amount, PaymentStatus expectedStatus) {
+    @ParameterizedTest(name = "approved={0} -> {1}")
+    @CsvSource({"true, COMPLETED", "false, DECLINED"})
+    @DisplayName("Stores the gateway outcome and publishes the payment event")
+    void chargesAccordingToGatewayOutcome(boolean approved, PaymentStatus expectedStatus) {
         when(paymentRepository.existsById(BOOKING_ID)).thenReturn(false);
+        when(paymentGateway.charge(AMOUNT)).thenReturn(approved);
 
-        paymentService.charge(locked(amount));
+        paymentService.charge(BOOKING_ID, AMOUNT);
 
-        assertThat(savedPayment())
+        Payment saved = savedPayment();
+        assertThat(saved)
                 .returns(BOOKING_ID, Payment::getBookingId)
-                .returns(amount, Payment::getAmount)
+                .returns(AMOUNT, Payment::getAmount)
                 .returns(expectedStatus, Payment::getStatus);
-        verify(outboxPublisher).publish(PAYMENT_EVENTS_TOPIC, BOOKING_ID,
-                new BookingPaymentEvent(BOOKING_ID, expectedStatus == PaymentStatus.COMPLETED, amount));
+        verify(paymentEventPublisher).publish(saved);
     }
 
     @Test
-    @DisplayName("Does not charge a booking that already has a payment")
+    @DisplayName("Does not call the gateway or publish again when the booking already has a payment")
     void doesNotChargeTwice() {
         when(paymentRepository.existsById(BOOKING_ID)).thenReturn(true);
 
-        paymentService.charge(locked(500));
+        paymentService.charge(BOOKING_ID, AMOUNT);
 
         verify(paymentRepository, never()).save(any());
-        verifyNoInteractions(outboxPublisher);
+        verifyNoInteractions(paymentGateway, paymentEventPublisher);
     }
 
     @Test
@@ -73,10 +73,10 @@ class PaymentServiceTest {
     void refundsChargedBooking() {
         Payment payment = storedPayment(PaymentStatus.COMPLETED);
 
-        paymentService.cancel(released());
+        paymentService.cancel(BOOKING_ID, AMOUNT);
 
         assertThat(payment.getStatus()).isEqualTo(PaymentStatus.REFUNDED);
-        verifyNoInteractions(outboxPublisher);
+        verifyNoInteractions(paymentGateway, paymentEventPublisher);
     }
 
     @ParameterizedTest
@@ -85,10 +85,11 @@ class PaymentServiceTest {
     void ignoresReleaseWithoutCharge(PaymentStatus status) {
         Payment payment = storedPayment(status);
 
-        paymentService.cancel(released());
+        paymentService.cancel(BOOKING_ID, AMOUNT);
 
         assertThat(payment.getStatus()).isEqualTo(status);
         verify(paymentRepository, never()).save(any());
+        verifyNoInteractions(paymentGateway, paymentEventPublisher);
     }
 
     @Test
@@ -96,14 +97,14 @@ class PaymentServiceTest {
     void cancelsBookingWithoutPayment() {
         when(paymentRepository.findForUpdateByBookingId(BOOKING_ID)).thenReturn(Optional.empty());
 
-        paymentService.cancel(released());
+        paymentService.cancel(BOOKING_ID, AMOUNT);
 
         assertThat(savedPayment().getStatus()).isEqualTo(PaymentStatus.CANCELLED);
-        verifyNoInteractions(outboxPublisher);
+        verifyNoInteractions(paymentGateway, paymentEventPublisher);
     }
 
     private Payment storedPayment(PaymentStatus status) {
-        Payment payment = new Payment(BOOKING_ID, 500, status);
+        Payment payment = new Payment(BOOKING_ID, AMOUNT, status);
         when(paymentRepository.findForUpdateByBookingId(BOOKING_ID)).thenReturn(Optional.of(payment));
         return payment;
     }
@@ -112,13 +113,5 @@ class PaymentServiceTest {
         var captor = ArgumentCaptor.forClass(Payment.class);
         verify(paymentRepository).save(captor.capture());
         return captor.getValue();
-    }
-
-    private static SeatReservationEvent locked(long amount) {
-        return new SeatReservationEvent(BOOKING_ID, SeatReservationStatus.LOCKED, amount, null);
-    }
-
-    private static SeatReservationEvent released() {
-        return new SeatReservationEvent(BOOKING_ID, SeatReservationStatus.RELEASED, 500, FailureReason.BOOKING_EXPIRED);
     }
 }

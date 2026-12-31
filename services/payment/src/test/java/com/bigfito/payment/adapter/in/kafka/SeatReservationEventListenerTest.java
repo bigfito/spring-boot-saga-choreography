@@ -1,8 +1,9 @@
-package com.bigfito.payment.listener;
+package com.bigfito.payment.adapter.in.kafka;
 
+import com.bigfito.events.FailureReason;
 import com.bigfito.events.SeatReservationEvent;
 import com.bigfito.events.SeatReservationStatus;
-import com.bigfito.payment.service.PaymentService;
+import com.bigfito.payment.application.PaymentService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -14,6 +15,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 @ExtendWith(MockitoExtension.class)
@@ -23,6 +25,23 @@ class SeatReservationEventListenerTest {
     private PaymentService paymentService;
     @InjectMocks
     private SeatReservationEventListener listener;
+
+    @Test
+    @DisplayName("LOCKED delegates the booking id and amount to charge")
+    void delegatesLockedToCharge() {
+        listener.consume(event(SeatReservationStatus.LOCKED));
+
+        verify(paymentService).charge("b1", 500);
+    }
+
+    @Test
+    @DisplayName("RELEASED delegates the booking id and amount to cancel")
+    void delegatesReleasedToCancel() {
+        listener.consume(new SeatReservationEvent("b1", SeatReservationStatus.RELEASED, 500,
+                FailureReason.BOOKING_EXPIRED));
+
+        verify(paymentService).cancel("b1", 500);
+    }
 
     @ParameterizedTest
     @EnumSource(names = {"CONFIRMED", "REJECTED"})
@@ -38,7 +57,7 @@ class SeatReservationEventListenerTest {
     void propagatesErrors() {
         SeatReservationEvent event = event(SeatReservationStatus.LOCKED);
         var failure = new IllegalStateException("database error");
-        doThrow(failure).when(paymentService).charge(event);
+        doThrow(failure).when(paymentService).charge("b1", 500);
 
         assertThatThrownBy(() -> listener.consume(event)).isSameAs(failure);
     }

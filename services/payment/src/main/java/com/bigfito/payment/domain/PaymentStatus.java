@@ -1,4 +1,4 @@
-package com.bigfito.payment.entity;
+package com.bigfito.payment.domain;
 
 public enum PaymentStatus {
 

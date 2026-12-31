@@ -5,9 +5,9 @@ import com.bigfito.events.FailureReason;
 import com.bigfito.events.SeatReservationEvent;
 import com.bigfito.events.SeatReservationStatus;
 import com.bigfito.messaging.outbox.OutboxRepository;
-import com.bigfito.payment.entity.Payment;
-import com.bigfito.payment.entity.PaymentStatus;
-import com.bigfito.payment.repository.PaymentRepository;
+import com.bigfito.payment.adapter.out.persistence.SpringDataPaymentRepository;
+import com.bigfito.payment.domain.Payment;
+import com.bigfito.payment.domain.PaymentStatus;
 import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
@@ -68,7 +68,7 @@ class PaymentServiceIntegrationTest {
     @Autowired
     private ConsumerFactory<Object, Object> consumerFactory;
     @Autowired
-    private PaymentRepository paymentRepository;
+    private SpringDataPaymentRepository paymentRepository;
     @Autowired
     private OutboxRepository outboxRepository;
     @Autowired

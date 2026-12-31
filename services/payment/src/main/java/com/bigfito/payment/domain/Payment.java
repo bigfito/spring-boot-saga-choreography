@@ -1,4 +1,4 @@
-package com.bigfito.payment.entity;
+package com.bigfito.payment.domain;
 
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;

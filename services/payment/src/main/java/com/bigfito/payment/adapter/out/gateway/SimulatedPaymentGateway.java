@@ -1,0 +1,18 @@
+package com.bigfito.payment.adapter.out.gateway;
+
+import com.bigfito.payment.application.port.PaymentGateway;
+import org.springframework.stereotype.Component;
+
+/**
+ * Simulated payment gateway that approves charges up to {@value #MAX_AMOUNT}.
+ */
+@Component
+public class SimulatedPaymentGateway implements PaymentGateway {
+
+    static final long MAX_AMOUNT = 2_000;
+
+    @Override
+    public boolean charge(long amount) {
+        return amount <= MAX_AMOUNT;
+    }
+}

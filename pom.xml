@@ -25,6 +25,7 @@
 	<properties>
 		<java.version>25</java.version>
 		<springdoc.version>3.3.1</springdoc.version>
+		<archunit.version>1.5.1</archunit.version>
 
 		<!-- Patch releases newer than the ones managed by Spring Boot 4.2.0.
 		     They match Spring Boot 4.2.1: remove them when upgrading Boot. -->
@@ -44,6 +45,12 @@
 				<groupId>org.springdoc</groupId>
 				<artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
 				<version>${springdoc.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>com.tngtech.archunit</groupId>
+				<artifactId>archunit-junit6</artifactId>
+				<version>${archunit.version}</version>
+				<scope>test</scope>
 			</dependency>
 		</dependencies>
 	</dependencyManagement>
